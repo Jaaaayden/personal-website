@@ -28,7 +28,7 @@ export const PROJECTS: Project[] = [
   {
     name: "K-12 Food Procurement",
     description: "Helping 100+ school districts in California stop overpaying for identical food products.",
-    url: "https://schoolfoodlab.org",
+    url: "https://thorsight.org",
     tags: ["Python", "Supabase"],
   },
   {
