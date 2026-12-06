@@ -38,6 +38,13 @@ jobs:
       # Prove the site compiles (type-checks + bundles) before merge/deploy;
       # without this a PR can be green yet break the image build on main.
       - run: npm run build
+      # A Caddyfile that doesn't parse stops Caddy on deploy, which takes the
+      # whole site down, so check it with the same image the server runs.
+      - run: >
+          docker run --rm
+          -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro"
+          caddy:2-alpine
+          caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   build-and-push:
     needs: test
