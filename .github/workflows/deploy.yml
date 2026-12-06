@@ -86,8 +86,15 @@ jobs:
           script: |
             set -e
             cd /opt/personal-website
+            before=$(git rev-parse HEAD)
             git pull --ff-only
             # All services, not just app, so Caddy picks up its updates too.
             docker compose pull
             docker compose up -d --no-build
+            # Caddy reads its Caddyfile once, at start, and `up` leaves a
+            # running container alone when only that mounted file changed.
+            # Recreate it then, so config changes actually take effect.
+            if ! git diff --quiet "$before" HEAD -- Caddyfile; then
+              docker compose up -d --no-build --force-recreate caddy
+            fi
             docker image prune -f
