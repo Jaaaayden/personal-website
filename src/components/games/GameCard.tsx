@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { type GameId } from "@/lib/awards";
 import { useGameStore } from "@/store/gameStore";
 import { useMounted } from "@/lib/useMounted";
@@ -14,7 +15,7 @@ const BEST_LABEL: Record<GameId, (stat: number) => string> = {
 interface GameCardProps {
   id: GameId;
   title: string;
-  blurb: string;
+  blurb: ReactNode;
   reward: string;
   onPlay: () => void;
 }

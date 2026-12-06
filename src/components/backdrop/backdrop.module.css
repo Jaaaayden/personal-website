@@ -1,0 +1,18 @@
+/* Behind everything in the page, above the body's own background. It starts
+   below the nav: the nav blurs what is behind it, and a canvas redrawing
+   there would make the browser redo that blur on every frame. */
+.backdrop {
+  position: fixed;
+  top: var(--nav-h);
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--nav-h));
+  z-index: -1;
+  pointer-events: none;
+}
+
+@media print {
+  .backdrop {
+    display: none;
+  }
+}

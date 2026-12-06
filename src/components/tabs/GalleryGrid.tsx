@@ -7,11 +7,24 @@ import {
 import GalleryTrack from "./GalleryTrack";
 import styles from "./tabs.module.css";
 
+/** Anchors the bio's hobby links jump to. */
+const SECTION_IDS: Record<GalleryTag, string> = {
+  food: "good-eats",
+  places: "cool-places",
+  achievements: "achievements",
+};
+
 const EMPTY_HINTS: Record<GalleryTag, string> = {
   food: "🍜",
   places: "🌊",
   achievements: "🏆",
 };
+
+const TAGS = Object.keys(GALLERY_SECTIONS) as GalleryTag[];
+/** Filtered once: a fresh array each render would restart every strip. */
+const ITEMS_BY_TAG = Object.fromEntries(
+  TAGS.map((tag) => [tag, GALLERY.filter((item) => item.tag === tag)]),
+) as Record<GalleryTag, typeof GALLERY>;
 
 /**
  * Photo wall grouped into food / places / achievements sections. Food and
@@ -20,18 +33,18 @@ const EMPTY_HINTS: Record<GalleryTag, string> = {
 export default function GalleryGrid() {
   return (
     <div className={styles.galleryStack}>
-      {(Object.keys(GALLERY_SECTIONS) as GalleryTag[]).map((tag) => {
-        const items = GALLERY.filter((item) => item.tag === tag);
+      {TAGS.map((tag) => {
+        const items = ITEMS_BY_TAG[tag];
         if (tag !== "achievements") {
           return (
-            <div key={tag}>
+            <div key={tag} id={SECTION_IDS[tag]} className={styles.gallerySection}>
               <h3 className={styles.subheading}>{GALLERY_SECTIONS[tag]}</h3>
               <GalleryTrack items={items} emptyHint={EMPTY_HINTS[tag]} />
             </div>
           );
         }
         return (
-          <div key={tag}>
+          <div key={tag} id={SECTION_IDS[tag]} className={styles.gallerySection}>
             <h3 className={styles.subheading}>{GALLERY_SECTIONS[tag]}</h3>
             <div className={styles.galleryGrid}>
               {items.map((item) => {

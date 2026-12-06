@@ -14,6 +14,7 @@ import {
   type PongState,
 } from "@/games/pong/engine";
 import { newBrain, updateBot, type BotBrain } from "@/games/pong/bot";
+import { playSfx } from "@/lib/sfx";
 import { useGameStore } from "@/store/gameStore";
 import styles from "./games.module.css";
 
@@ -103,13 +104,25 @@ export default function PongCanvas() {
       const state = stateRef.current;
       while (accumulator >= SIM_DT) {
         const botY = updateBot(state, brainRef.current, SIM_DT);
+        const { vx, vy } = state.ball;
+        const points = state.score[0] + state.score[1];
+        const inPlay = state.status === "playing";
         step(state, { humanY: humanYRef.current, botY }, SIM_DT);
+        // The engine doesn't report events, so read them off what changed:
+        // a point, a paddle turning the ball round, or a wall bounce.
+        if (state.score[0] + state.score[1] !== points) {
+          playSfx("point");
+        } else if (inPlay && state.status === "playing") {
+          if (Math.sign(state.ball.vx) !== Math.sign(vx)) playSfx("bounce");
+          else if (Math.sign(state.ball.vy) !== Math.sign(vy)) playSfx("wall");
+        }
         elapsedRef.current += SIM_DT;
         accumulator -= SIM_DT;
       }
       draw(state);
       if (state.status === "gameover") {
         const won = state.winner === 0;
+        playSfx(won ? "win" : "lose", 0.3);
         const margin = Math.abs(state.score[0] - state.score[1]);
         const winSeconds = Math.round(elapsedRef.current * 10) / 10;
         setResult({

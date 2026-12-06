@@ -38,6 +38,13 @@ jobs:
       # Prove the site compiles (type-checks + bundles) before merge/deploy;
       # without this a PR can be green yet break the image build on main.
       - run: npm run build
+      # A Caddyfile that doesn't parse stops Caddy on deploy, which takes the
+      # whole site down, so check it with the same image the server runs.
+      - run: >
+          docker run --rm
+          -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro"
+          caddy:2-alpine
+          caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   build-and-push:
     needs: test
@@ -79,8 +86,15 @@ jobs:
           script: |
             set -e
             cd /opt/personal-website
+            before=$(git rev-parse HEAD)
             git pull --ff-only
             # All services, not just app, so Caddy picks up its updates too.
             docker compose pull
             docker compose up -d --no-build
+            # Caddy reads its Caddyfile once, at start, and `up` leaves a
+            # running container alone when only that mounted file changed.
+            # Recreate it then, so config changes actually take effect.
+            if ! git diff --quiet "$before" HEAD -- Caddyfile; then
+              docker compose up -d --no-build --force-recreate caddy
+            fi
             docker image prune -f

@@ -4,8 +4,130 @@
   padding: 0 clamp(1rem, 4vw, 2.5rem) 8rem;
 }
 
+/* Text on the left; the portrait card sits to its right, top-aligned. */
 .hero {
-  padding: 5rem 0 3rem;
+  padding: 3rem 0 2.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 2.5rem;
+  align-items: start;
+}
+
+.hero > * {
+  grid-column: 1;
+}
+
+/* ---- portrait as a playing card ---- */
+.hero > .heroCard {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+}
+
+.heroCard {
+  position: relative;
+  width: 124px;
+  aspect-ratio: 5 / 7;
+  margin: 0.25rem 0.75rem 0 0;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-raised);
+  box-shadow: 0 18px 36px -22px rgb(0 0 0 / 0.7);
+  rotate: 4deg;
+  transition:
+    rotate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.2s,
+    box-shadow 0.35s;
+}
+
+.heroCard:hover {
+  rotate: 0deg;
+  translate: 0 -5px;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 24px 40px -22px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.heroCardFace {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.heroCardPhoto {
+  object-fit: cover;
+}
+
+/* Corner index, like a real card's: top left, and upside down bottom right. */
+.heroCardIndex {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.26rem 0.34rem 0.3rem;
+  border-radius: 13px 0 10px 0;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.heroCardIndexFlip {
+  top: auto;
+  left: auto;
+  right: 0;
+  bottom: 0;
+  rotate: 180deg;
+}
+
+.heroCardIndex span {
+  font-size: 0.72rem;
+}
+
+.heroCardRed {
+  color: var(--card-red);
+}
+
+@media (max-width: 640px) {
+  .hero {
+    column-gap: 1rem;
+  }
+  .hero > .heroCard {
+    grid-row: 1 / span 3;
+  }
+  .heroCard {
+    width: 66px;
+    margin: 0 0.25rem 0 0;
+    padding: 4px;
+    border-radius: 10px;
+  }
+  .heroCardFace {
+    border-radius: 6px;
+  }
+  .heroCardIndex {
+    padding: 0.18rem 0.26rem 0.2rem;
+    border-radius: 9px 0 7px 0;
+    font-size: 0.6rem;
+  }
+  .heroCardIndex span {
+    font-size: 0.58rem;
+  }
+  /* the bio gets the full width back under the card */
+  .hero > .heroAbout {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroCard {
+    transition: none;
+  }
 }
 
 .heroName {
@@ -19,8 +141,64 @@
   font-size: 1.05rem;
 }
 
+/* "● 3:42 pm in los angeles · probably coding" — filled in by the browser,
+   so the height is reserved up front and nothing shifts when it arrives. */
+.heroStatus {
+  margin: 0.9rem 0 0;
+  min-height: 1.4rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  line-height: 1.4rem;
+}
+
+.heroStatusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  animation: statusPulse 2.4s ease-out infinite;
+}
+
+/* The global reduced-motion rule only shortens animations; an endless one
+   would strobe. */
+@media (prefers-reduced-motion: reduce) {
+  .heroStatusDot {
+    animation: none;
+  }
+}
+
+.heroStatusSep {
+  opacity: 0.5;
+}
+
+/* On a phone the guess wraps to its own line, so the "·" would dangle. */
+@media (max-width: 480px) {
+  .heroStatusSep {
+    display: none;
+  }
+  .heroStatus span:last-child {
+    flex-basis: 100%;
+    padding-left: calc(7px + 0.5rem);
+  }
+}
+
+@keyframes statusPulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
 .heroAbout {
-  margin-top: 1.75rem;
+  margin-top: 1.5rem;
   max-width: 640px;
 }
 
@@ -32,7 +210,8 @@
 }
 
 /* Lead line ("CS student @ UCLA") pops. */
-.heroAbout p:first-child {
+/* The one-line lead ("CS student @ UCLA"). */
+.heroAbout p.bioLead {
   color: var(--text);
   font-weight: 600;
   font-size: 1.02rem;
@@ -69,42 +248,117 @@
 }
 
 /* Smaller bold aside, e.g. the "reach out" call-to-action line. */
-.heroAbout p.bioNote {
-  font-size: 0.88rem;
-  font-weight: 600;
+/* The hobbies in the bio: quietly coloured words that jump to their part of
+   the site. Flat colours, a touch muted, so they don't outshine the text. */
+.bioHobby {
+  font-weight: 500;
 }
 
-/* ALWAYS. */
-.bioAlways {
+/* the green of a chess board */
+.bioGames {
+  color: #8fb268;
+}
+
+/* off the grill */
+.bioGrill {
+  color: #c1946a;
+}
+
+.bioSushi {
+  color: #f59a85; /* salmon */
+}
+
+.bioBeach {
+  color: #7fc3e6;
+}
+
+/* deeper shades so they hold up on the cream page */
+:global(html[data-theme="light"]) .bioGames {
+  color: #5b7d3a;
+}
+
+:global(html[data-theme="light"]) .bioGrill {
+  color: #8a5a33;
+}
+
+:global(html[data-theme="light"]) .bioSushi {
+  color: #cf5a45;
+}
+
+:global(html[data-theme="light"]) .bioBeach {
+  color: #1c7a99;
+}
+
+.heroAbout p.bioNote {
+  font-size: 0.95rem;
+}
+
+/* The envelope that ends "…so reach out! :D". */
+.bioMail {
+  display: inline-flex;
+  vertical-align: -0.22em;
+  margin-left: 0.45rem;
+  padding: 0.12rem;
+  border-radius: 5px;
   color: var(--accent);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  transition:
+    color 0.15s,
+    transform 0.15s;
+}
+
+.bioMail:hover {
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+
+/* "always": a highlighter swipe under the word, not capitals. */
+.bioAlways {
+  padding: 0 0.12em;
+  background: linear-gradient(
+    transparent 58%,
+    color-mix(in srgb, var(--accent) 38%, transparent) 58%
+  );
+  color: var(--text);
+  font-style: italic;
+  font-weight: 700;
 }
 
 .fold {
+  /* 1 on a tall window; short desktop windows shrink it (below). */
+  --fold-zoom: 1;
+  zoom: var(--fold-zoom);
   display: flex;
   flex-direction: column;
-  /* Exactly one viewport of content up top (56px = sticky nav), so the games
-     hint sits visible at the bottom edge on landing while the arcade (3rem
-     further down) stays hidden. svh scales with zoom, so this holds at 67%,
-     100%, etc. */
-  min-height: calc(100svh - 56px);
+  /* At least one viewport of content up top (minus the sticky nav), so the
+     arcade stays under the fold on landing; the "games" button beside the
+     projects heading jumps to it. svh scales with browser zoom, and the
+     division undoes this element's own zoom. */
+  min-height: calc((100svh - var(--nav-h)) / var(--fold-zoom));
 }
 
-.gamesHint {
-  margin-top: auto;
-  /* 2rem above (was 5rem) lifts the hint a bit closer to the repos */
-  padding: 2rem 0 3.5rem;
-  text-align: center;
+/* A laptop at 125-150% display scaling has a wide but short window. Zoom the
+   first screen out a little there so the pinned projects still fit on it. */
+@media (min-width: 900px) and (max-height: 860px) {
+  .fold {
+    --fold-zoom: 0.95;
+  }
 }
 
-.gamesHintLink {
-  font-size: 0.8rem;
-  text-decoration: none;
+@media (min-width: 900px) and (max-height: 800px) {
+  .fold {
+    --fold-zoom: 0.9;
+  }
 }
 
-.gamesHintLink:hover {
-  color: var(--text);
-  text-decoration: none;
+@media (min-width: 900px) and (max-height: 750px) {
+  .fold {
+    --fold-zoom: 0.85;
+  }
+  .hero {
+    padding: 1.4rem 0 1.1rem;
+  }
+  .heroAbout {
+    margin-top: 1.1rem;
+  }
 }

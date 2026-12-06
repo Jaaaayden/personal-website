@@ -3,6 +3,8 @@
   /* The fold above already pushes this below the viewport; keep a modest gap. */
   margin-top: 3rem;
   padding-bottom: 4rem;
+  /* a jump to #games stops with the heading clear of the sticky nav */
+  scroll-margin-top: calc(var(--nav-h) + 1rem);
 }
 
 .sectionHeader {
@@ -79,9 +81,37 @@
   padding-top: 0.5rem;
 }
 
+/* The title, with room on the right for the sound toggle and the dialog's
+   close button. */
+.modalHeader {
+  margin-bottom: 0.25rem;
+  padding-right: 4rem;
+}
+
 .modalTitle {
-  margin: 0 0 0.25rem;
+  margin: 0;
   font-size: 1.1rem;
+}
+
+/* On the same line as the dialog's ✕ (Modal.module.css puts that 0.6rem
+   from the top and right), one button's width further in. */
+.soundToggle {
+  position: absolute;
+  top: 0.55rem;
+  right: 2.9rem;
+  display: inline-flex;
+  padding: 0.3rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.soundToggle:hover,
+.soundToggle[aria-pressed="true"] {
+  color: var(--text);
 }
 
 .statusRow {
@@ -244,9 +274,13 @@
 }
 
 /* ---- pong ---- */
+/* As wide as the dialog allows, but never so tall (the field is 8:5) that
+   the dialog has to scroll to reach the instructions under it: the dialog
+   is at most 90vh, and its title, padding and that line take about 10.5rem. */
 .pongWrap {
   position: relative;
-  width: 100%;
+  width: min(100%, calc((90vh - 10.5rem) * 1.6));
+  margin: 0 auto;
 }
 
 .pongCanvas {
@@ -292,33 +326,98 @@
 }
 
 .tlAvatarLarge {
-  width: 84px;
-  height: 84px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
-  border: 2px dashed var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border: 2px solid var(--border);
   background: var(--bg-raised);
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.8);
   overflow: hidden;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .tlAvatarActive {
   border-color: var(--accent);
-  box-shadow: 0 0 18px var(--accent-dim);
+  box-shadow: 0 0 20px var(--accent-dim);
 }
 
-.tlAvatarImg {
+/* robo-jayden's portrait (RoboJayden.tsx) */
+.robo {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
 }
 
-.tlAvatarPlaceholder {
-  font-size: 2.2rem;
-  filter: grayscale(0.3);
+.roboSkyNear {
+  stop-color: color-mix(in srgb, var(--accent) 34%, var(--bg-raised));
+}
+
+.roboSkyFar {
+  stop-color: var(--bg-raised);
+}
+
+.roboBulb {
+  fill: var(--accent);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.roboEyes {
+  fill: color-mix(in srgb, var(--accent) 55%, #fff);
+  filter: drop-shadow(0 0 2.5px var(--accent));
+}
+
+.roboEyes rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: roboBlink 5.2s infinite;
+}
+
+.roboThinking .roboEyes {
+  animation: roboScan 1.1s ease-in-out infinite alternate;
+}
+
+.roboThinking .roboBulb {
+  animation: roboPulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes roboBlink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes roboScan {
+  from {
+    transform: translateX(-2.6px);
+  }
+  to {
+    transform: translateX(2.6px);
+  }
+}
+
+@keyframes roboPulse {
+  from {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roboEyes,
+  .roboEyes rect,
+  .roboBulb {
+    animation: none !important;
+  }
 }
 
 /* the dealer's held cards, fanned face-down at their chest */
@@ -414,6 +513,13 @@
   gap: 0.75rem;
 }
 
+.tlLastPlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 /* Holds the tuck-under-the-felt offset so .tlHandFan's own padding stays
    inside the scroll container's clip box on mobile. */
 .tlHandScroll {
@@ -456,12 +562,86 @@
   text-align: center;
 }
 
-.hintRow {
+/* above the table: whose turn it is on the left, the rules on the right */
+.tlTopRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  flex-wrap: wrap;
+  min-height: 2rem;
+}
+
+.tlTurn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.28rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  animation: tlTurnIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+.tlTurnYou {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tlTurnDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  animation: tlTurnBlink 0.9s ease-in-out infinite alternate;
+}
+
+.tlTurnYou .tlTurnDot {
+  background: var(--accent);
+  animation: tlTurnPulse 1.6s ease-out infinite;
+}
+
+.tlTurnSub {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
+.tlTurnSub::before {
+  content: "· ";
+}
+
+@keyframes tlTurnIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.94);
+  }
+}
+
+@keyframes tlTurnBlink {
+  from {
+    opacity: 0.3;
+  }
+}
+
+@keyframes tlTurnPulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+/* The global reduced-motion rule only shortens animations; endless ones
+   would strobe. */
+@media (prefers-reduced-motion: reduce) {
+  .tlTurn,
+  .tlTurnDot,
+  .tlTurnYou .tlTurnDot {
+    animation: none;
+  }
 }
 
 .tlHelpBtn {
@@ -547,9 +727,10 @@
   align-items: flex-start;
   padding: 5px 7px;
   cursor: pointer;
+  /* quick, so a picked card is up before the eye expects it */
   transition:
-    transform 0.12s,
-    box-shadow 0.12s;
+    transform 0.07s ease-out,
+    box-shadow 0.07s ease-out;
   line-height: 1.15;
 }
 

@@ -1,6 +1,5 @@
+import { EMAIL, LINKS } from "@/content/links";
 import styles from "./footer.module.css";
-
-const EMAIL = "jaydenle@ucla.edu";
 
 export default function Footer() {
   return (
@@ -10,10 +9,10 @@ export default function Footer() {
           © {new Date().getFullYear()} Jayden Le · all rights reserved
         </span>
         <span className={styles.contact}>
-          <a href={`mailto:${EMAIL}`} className={styles.link}>
+          <a href={LINKS.email} className={styles.link}>
             {EMAIL}
           </a>
-          <span className="text-dim"> · built with two rubber ducks 🦆</span>
+          <span className="text-dim"> · built with two rubber ducks</span>
         </span>
       </div>
     </footer>

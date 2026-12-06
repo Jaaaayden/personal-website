@@ -24,13 +24,40 @@ export interface GalleryItem {
 }
 
 export const GALLERY: GalleryItem[] = [
-  // good eats
+  // good eats, grouped by kind of place
+  // ucla: dining halls, then ackerman
   { src: "/gallery/feast.webp", caption: "feast's first day open as a dining hall (again) :D", tag: "food" },
   { src: "/gallery/w-bplate.webp", caption: "best mashed i've ever had - ty bplate", tag: "food" },
   { src: "/gallery/gobbled.webp", caption: "12 minutes to eat that last pic btw", tag: "food" },
   {
     src: "/gallery/ackerman-cf.webp",
     caption: "sooo good",
+    tag: "food",
+  },
+  // food trucks
+  {
+    src: "/gallery/bittie-bitez.webp",
+    caption: "(U)(C)(L)ong (A)hh lines (it was gas)",
+    tag: "food",
+  },
+  { src: "/gallery/smile.webp", caption: "oh how i'll miss you food trucks", tag: "food" },
+  // sushi
+  {
+    src: "/gallery/here-fishy-fishy.webp",
+    caption: "here fishy fishy - genuinely the greatest fish:rice ratio i've ever seen",
+    tag: "food",
+  },
+  { src: "/gallery/gotos.webp", caption: "my gotos", tag: "food", wide: true },
+  // kbbq and hotpot
+  {
+    src: "/gallery/ayce.webp",
+    caption: "ayce with big backs",
+    tag: "food",
+    wide: true,
+  },
+  {
+    src: "/gallery/first-hotpot.webp",
+    caption: "first ever hotpot pic",
     tag: "food",
   },
   {
@@ -48,16 +75,24 @@ export const GALLERY: GalleryItem[] = [
     caption: "might not have won cal hacks but ate good",
     tag: "food",
   },
-  { src: "/gallery/izakaya-kopan.webp", caption: "ty jose for treating bruinwalk to the best westwood food", tag: "food" },
+  // everything else
+  { src: "/gallery/first-time-steak.webp", caption: "first time steak", tag: "food" },
   { src: "/gallery/joes.webp", caption: "joe's ny slice was worth the line", tag: "food" },
-  { src: "/gallery/smile.webp", caption: "oh how i'll miss you food trucks", tag: "food" },
   { src: "/gallery/pasta.webp", caption: "'the method' - landon", tag: "food" },
+  {
+    src: "/gallery/burritos.webp",
+    caption: "burritos with big backs",
+    tag: "food",
+    wide: true,
+  },
+  // the bruinwalk dinner and its neighbours, then the closer
   {
     src: "/gallery/simple-beef-fried-rice.webp",
     caption: "i love fried rice",
     tag: "food",
   },
-  { src: "/gallery/first-time-steak.webp", caption: "first time steak", tag: "food" },
+  { src: "/gallery/yummy-eggs.webp", caption: "yummy eggs", tag: "food" },
+  { src: "/gallery/izakaya-kopan.webp", caption: "ty jose for treating bruinwalk to the best westwood food", tag: "food" },
   {
     src: "/gallery/pancake-house-omelette.webp",
     caption: "pancake house omelette chef's kiss",
@@ -69,7 +104,8 @@ export const GALLERY: GalleryItem[] = [
     tag: "food",
   },
 
-  // cool places
+  // cool places, grouped by where they are
+  // new york
   { src: "/gallery/central-park.webp", caption: "central park", tag: "places" },
   {
     src: "/gallery/statue-of-liberty.webp",
@@ -77,6 +113,13 @@ export const GALLERY: GalleryItem[] = [
     tag: "places",
   },
   { src: "/gallery/uss-growler.webp", caption: "uss growler", tag: "places" },
+  // los angeles
+  {
+    src: "/gallery/griffith.webp",
+    caption: "griffith observatory",
+    tag: "places",
+  },
+  // the bay
   {
     src: "/gallery/palace-of-fine-arts.webp",
     caption: "palace of fine arts",
@@ -87,6 +130,7 @@ export const GALLERY: GalleryItem[] = [
     caption: "blurry but i thought it still looked cool",
     tag: "places",
   },
+  // the retreat
   { src: "/gallery/retreat.webp", caption: "ai safety retreat", tag: "places" },
   {
     src: "/gallery/peace.webp",
@@ -94,6 +138,7 @@ export const GALLERY: GalleryItem[] = [
     tag: "places",
     wide: true,
   },
+  // not a place
   {
     src: "/gallery/just-a-rubber-duck.webp",
     caption: "not really a place but oh wow big rubber duck",
@@ -106,6 +151,12 @@ export const GALLERY: GalleryItem[] = [
     caption: "might be too washed to hit top 500 nowadays but 12 y/o me was good at brawl stars </3",
     tag: "achievements",
     aspect: "2436 / 1125",
+  },
+  {
+    src: "/gallery/geex-mouse.webp",
+    caption: "won the ucla geex brawl stars tournament :D",
+    tag: "achievements",
+    aspect: "1150 / 1600",
   },
   {
     src: "/gallery/chess-pb.webp",

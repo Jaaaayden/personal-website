@@ -15,7 +15,8 @@ export interface SpotifyTrack {
 
 export type NowPlayingPayload =
   | { status: "playing"; track: SpotifyTrack }
-  | { status: "recent"; track: SpotifyTrack }
+  /** `playedAt` is when the track finished or was paused, as an ISO time. */
+  | { status: "recent"; track: SpotifyTrack; playedAt?: string }
   | { status: "off" };
 
 /** Access token cached per warm server instance ('use cache' can't live in a
@@ -86,6 +87,23 @@ function toTrack(item: TrackJson): SpotifyTrack {
   };
 }
 
+/** A track and when it was last heard, in ms since the epoch. */
+export interface Heard {
+  track: SpotifyTrack;
+  at: number;
+}
+
+/**
+ * The last thing listened to. Spotify only adds a song to "recently played"
+ * once it finishes, so a song paused halfway is in neither list: it is the
+ * player's current item, not playing. Whichever of the two is newer wins.
+ */
+export function lastHeard(paused: Heard | null, finished: Heard | null): Heard | null {
+  if (!paused) return finished;
+  if (!finished) return paused;
+  return finished.at > paused.at ? finished : paused;
+}
+
 async function apiGet(url: string, token: string): Promise<Response> {
   return fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
@@ -127,28 +145,47 @@ async function fetchNowPlaying(): Promise<NowPlayingPayload> {
       res = await apiGet(NOW_PLAYING_URL, token);
     }
 
+    let paused: Heard | null = null;
     if (res.ok && res.status !== 204) {
       const data: {
         is_playing: boolean;
         currently_playing_type: string;
         item: TrackJson | null;
+        /** When playback last changed state (played, paused, skipped), ms. */
+        timestamp?: number;
       } = await res.json();
-      if (
-        data.is_playing &&
-        data.currently_playing_type === "track" &&
-        data.item
-      ) {
-        return { status: "playing", track: toTrack(data.item) };
+      if (data.currently_playing_type === "track" && data.item) {
+        if (data.is_playing) {
+          return { status: "playing", track: toTrack(data.item) };
+        }
+        if (data.timestamp) {
+          paused = { track: toTrack(data.item), at: data.timestamp };
+        }
       }
     }
 
-    // Nothing playing (204, paused, or a podcast) — fall back to last played.
+    // Nothing playing (204, paused, or a podcast) — fall back to last heard.
+    let finished: Heard | null = null;
     const recent = await apiGet(RECENTLY_PLAYED_URL, token);
     if (recent.ok) {
-      const data: { items: { track: TrackJson }[] } = await recent.json();
+      const data: { items: { track: TrackJson; played_at?: string }[] } =
+        await recent.json();
       if (data.items.length > 0) {
-        return { status: "recent", track: toTrack(data.items[0].track) };
+        const [last] = data.items;
+        // An unreadable time sorts as oldest, so a paused track still wins.
+        finished = {
+          track: toTrack(last.track),
+          at: Date.parse(last.played_at ?? "") || 0,
+        };
       }
+    }
+    const last = lastHeard(paused, finished);
+    if (last) {
+      return {
+        status: "recent",
+        track: last.track,
+        playedAt: last.at > 0 ? new Date(last.at).toISOString() : undefined,
+      };
     }
   } catch (error) {
     console.error("spotify now-playing lookup failed:", error);

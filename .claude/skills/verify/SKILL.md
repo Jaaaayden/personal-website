@@ -22,10 +22,54 @@ import { chromium } from "file:///C:/Users/jayde/Documents/GitHub/personal-websi
 ## Gotchas
 
 - A full-viewport loading overlay (`[role="status"][aria-label="loading"]`)
-  covers the page for ~1.1s after load. Wait ~1400ms after `load` before
-  interacting; screenshot right after `domcontentloaded` to capture it.
-- There are multiple `<canvas>` elements (cosmetics/confetti). The pong board
-  is `canvas[class*="pongCanvas"]`.
+  covers the page for ~1.4s after load (1s hold + 0.4s fade). Wait ~1800ms
+  after `load` before interacting; screenshot ~450ms after `domcontentloaded`
+  to capture it. Hero text stays at opacity 0 until the overlay starts to
+  fade (`<html data-ready>`).
+- `/lab/loaders` shows every loading animation; `▶ play full screen` plays
+  one as the real overlay for ~3s.
+- There are multiple `<canvas>` elements (the drifting backdrop at z-index -1,
+  cosmetics/confetti/click rings on top). The pong board is
+  `canvas[class*="pongCanvas"]`.
+- The backdrop uses `Math.random`; override it in `addInitScript` with a
+  seeded generator when two runs need the same drifters.
+- Photo tracks (`[class*="trackViewport"]` on `/?tab=hobbies`) move by
+  transform from one rAF loop: read the track's `transform` matrix, not
+  `scrollLeft`. They glide for ~1.4s after a drag; a Playwright
+  `mouse.move` with no `steps` reads as a very fast fling.
+- Every project card's hover picture is portalled to `<body>`
+  (`[class*="previewFloat"]`, `data-shown` while visible). With
+  `hasTouch`/`isMobile` it renders inside the card instead.
+- On desktop windows under 860px tall the first screen (`[class*="fold"]`)
+  has CSS `zoom` below 1, so check layout at 1440x900 and 1420x700.
+- Backdrop trails: `canvas.getContext("2d").reset()` on
+  `canvas[class*="backdrop"]`, wait, and the painted share of the bitmap
+  should stay under ~1%.
+- The backdrop has two sets: notes, gems, suit pips and sparks everywhere;
+  cards, hit circles, grass blocks and planets join on `/?tab=hobbies` only
+  (it fades over ~0.6s when the tab changes). It starts below the nav,
+  redraws at 30fps, and holds still while a dialog is open
+  (`<html data-modal>`): compare two `toDataURL()` reads 500ms apart.
+  Hit circles burst every few seconds. Purple circle pixels:
+  `b > 1.3g && b > r && r > g`.
+- Sound effects are Web Audio oscillators (`src/lib/sfx.ts`), so count them
+  by wrapping `AudioContext.prototype.createOscillator` in `addInitScript`.
+  The speaker button in a game's title bar saves `jl-sound` = `off`/`on`.
+- Tiến lên: the turn pill is `[class*="tlTurn"][role="status"]`; scope the
+  play button to `[role="dialog"]` (the arcade cards have "play" buttons
+  too). Who leads is random, so reopen the game until the felt says
+  "lead with".
+- "last played · 2h ago": mock `**/api/spotify/now-playing` with
+  `{status:"recent", track:{...}, playedAt:<ISO>}`.
+- The shop's osu cursor: seed localStorage `jl-portfolio-v1` with
+  `{state:{owned:["cursor-trail"],equipped:{cursorTrail:true,...}},version:3}`.
+  It is a real cursor image (computed `cursor` starts `image-set(url("data:`),
+  so screenshots don't show it; only its trail is on the z-index 200 canvas.
+- Smoothness: headless Chromium can't tell. Use the debug Chrome over CDP,
+  and to make problems show, emulate `deviceScaleFactor: 3` and sample rAF
+  gaps. No `backdrop-filter` may sit over anything that redraws every frame.
+- Tiến lên cards select on mouse press (`mouse.down()`), on click for touch
+  and keyboard.
 - Game cards: `div.card:has(h3:text-is("<title>"))`, titles are lowercase
   ("tiến lên", "connect four", "pong"). Click their `play` button; games open
   in a modal (Escape closes).

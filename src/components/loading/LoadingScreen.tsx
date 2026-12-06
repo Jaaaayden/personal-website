@@ -1,17 +1,42 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Loader from "./Loader";
+import { ACTIVE_LOADER, type LoaderId } from "./loaders";
 import styles from "./LoadingScreen.module.css";
 
-const MIN_VISIBLE_MS = 700; // never blink — hold at least this long
-const FADE_MS = 400; // must match the transition in the CSS
+/** Never blink: hold at least this long. ~4 beats of the orbit loader. */
+const MIN_VISIBLE_MS = 1000;
+export const FADE_MS = 400; // must match the transition in the CSS
 const MAX_WAIT_MS = 4000; // failsafe: hide even if 'load' never fires
 
+/** The full-viewport cover itself; `leaving` fades it out over FADE_MS. */
+export function LoaderOverlay({
+  id = ACTIVE_LOADER,
+  leaving = false,
+}: {
+  id?: LoaderId;
+  leaving?: boolean;
+}) {
+  return (
+    <div
+      className={`${styles.overlay} ${leaving ? styles.leaving : ""}`}
+      role="status"
+      aria-label="loading"
+    >
+      <Loader id={id} />
+    </div>
+  );
+}
+
 /**
- * Full-viewport three-dot loader shown from the first server-rendered paint
- * until the window finishes loading. Rendered in the server HTML so it covers
- * the hydration window; all hiding happens client-side. Without JS it would
+ * Full-viewport loader shown from the first server-rendered paint until the
+ * window finishes loading. Rendered in the server HTML so it covers the
+ * hydration window; all hiding happens client-side. Without JS it would
  * persist, which is acceptable — the whole site is client-driven anyway.
+ *
+ * As it starts to fade it sets <html data-ready>, which is the cue for the
+ * page's entrance animations (see globals.css).
  */
 export default function LoadingScreen() {
   const [leaving, setLeaving] = useState(false);
@@ -28,6 +53,7 @@ export default function LoadingScreen() {
       const wait = Math.max(0, MIN_VISIBLE_MS - (performance.now() - start));
       timers.push(
         window.setTimeout(() => {
+          document.documentElement.dataset.ready = "";
           setLeaving(true);
           timers.push(window.setTimeout(() => setGone(true), FADE_MS));
         }, wait)
@@ -46,15 +72,5 @@ export default function LoadingScreen() {
 
   if (gone) return null;
 
-  return (
-    <div
-      className={`${styles.overlay} ${leaving ? styles.leaving : ""}`}
-      role="status"
-      aria-label="loading"
-    >
-      <span className={styles.dot} />
-      <span className={styles.dot} />
-      <span className={styles.dot} />
-    </div>
-  );
+  return <LoaderOverlay leaving={leaving} />;
 }

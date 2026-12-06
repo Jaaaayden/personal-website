@@ -1,0 +1,475 @@
+/* Every loading animation lives here. All of them are CSS-only so they run in
+   the server-rendered HTML before JavaScript loads. Sizes are in px so a
+   loader looks the same on the full-screen overlay and in a /lab/loaders tile. */
+
+.loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================ orbit ============================
+   Five tiles in a row. Two planets joined by an invisible arm: one sits on a
+   tile while the other swings half a turn to the next tile, then they trade.
+
+   Three animations share one clock (10 beats per loop):
+     .orbitPivot  steps the pivot tile:        1 2 3 4 4 3 2 1 0 0
+     .orbitArm    picks which planet pivots:   A B A B B A B A B B
+     .orbitSpin   turns the arm 180° per beat, never stopping
+   Holding a tile for two beats (the 4 4 and 0 0) is the full-circle U-turn at
+   each end of the track. */
+.orbit {
+  --beat: 0.27s;
+  --gap: 34px;
+  position: relative;
+  width: calc(var(--gap) * 4);
+  height: calc(var(--gap) * 2 + 20px);
+}
+
+.orbitTile {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--i) * var(--gap));
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-dim) 60%, transparent);
+}
+
+/* A ring bursts off the tile each time a planet lands on it. */
+.orbitTile::before,
+.orbitTile::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text);
+  opacity: 0;
+  animation: orbitHit calc(var(--beat) * 10) ease-out infinite;
+}
+
+.orbitTile::before {
+  animation-delay: calc((var(--hit1) - 10) * var(--beat));
+}
+
+.orbitTile::after {
+  animation-delay: calc((var(--hit2) - 10) * var(--beat));
+}
+
+@keyframes orbitHit {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  12%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.orbitPivot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  animation: orbitPivot calc(var(--beat) * 10) step-end infinite;
+}
+
+@keyframes orbitPivot {
+  0% { transform: translateX(calc(var(--gap) * 1)); }
+  10% { transform: translateX(calc(var(--gap) * 2)); }
+  20% { transform: translateX(calc(var(--gap) * 3)); }
+  30% { transform: translateX(calc(var(--gap) * 4)); }
+  40% { transform: translateX(calc(var(--gap) * 4)); }
+  50% { transform: translateX(calc(var(--gap) * 3)); }
+  60% { transform: translateX(calc(var(--gap) * 2)); }
+  70% { transform: translateX(calc(var(--gap) * 1)); }
+  80% { transform: translateX(0); }
+  90% { transform: translateX(0); }
+}
+
+.orbitSpin {
+  animation: orbitSpin calc(var(--beat) * 2) linear infinite;
+  transform: rotate(180deg);
+}
+
+@keyframes orbitSpin {
+  from { transform: rotate(180deg); }
+  to { transform: rotate(540deg); }
+}
+
+.orbitArm {
+  animation: orbitArm calc(var(--beat) * 10) step-end infinite;
+}
+
+/* 0 = the ice planet is the pivot; one gap left = the fire planet is. */
+@keyframes orbitArm {
+  0% { transform: translateX(0); }
+  10% { transform: translateX(calc(var(--gap) * -1)); }
+  20% { transform: translateX(0); }
+  30% { transform: translateX(calc(var(--gap) * -1)); }
+  40% { transform: translateX(calc(var(--gap) * -1)); }
+  50% { transform: translateX(0); }
+  60% { transform: translateX(calc(var(--gap) * -1)); }
+  70% { transform: translateX(0); }
+  80% { transform: translateX(calc(var(--gap) * -1)); }
+  90% { transform: translateX(calc(var(--gap) * -1)); }
+}
+
+.orbitPlanet {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+}
+
+.orbitIce {
+  left: 0;
+  background: var(--accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.orbitFire {
+  left: var(--gap);
+  background: var(--card-red);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--card-red) 65%, transparent);
+}
+
+/* ============================ four lanes ============================
+   The loop is 8 ticks. A note takes 4 ticks to fall, bursts on the receptor,
+   then waits out the rest of the loop. --step is the tick it starts on. */
+.lanes {
+  --tick: 0.13s;
+  display: flex;
+  gap: 6px;
+  height: 92px;
+  padding-bottom: 6px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%);
+  mask-image: linear-gradient(to bottom, transparent, #000 40%);
+}
+
+.lane {
+  position: relative;
+  width: 20px;
+  height: 100%;
+}
+
+.laneReceptor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  border-radius: 3px;
+  border: 1.5px solid color-mix(in srgb, var(--text-dim) 75%, transparent);
+}
+
+.laneNote {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0;
+  animation: laneFall calc(var(--tick) * 8) linear infinite;
+  animation-delay: calc((var(--step) - 8) * var(--tick));
+}
+
+.lane:nth-child(2) .laneNote,
+.lane:nth-child(3) .laneNote {
+  background: var(--card-red);
+}
+
+/* 78px = lane height (92 - 6 padding) minus one note height */
+@keyframes laneFall {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(78px);
+    opacity: 1;
+  }
+  62%,
+  100% {
+    transform: translateY(78px) scale(1.7, 2.8);
+    opacity: 0;
+  }
+}
+
+/* ============================ approach circles ============================ */
+.approach {
+  display: flex;
+  gap: 24px;
+  padding: 20px;
+}
+
+.hitCircle {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--accent-dim);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  animation: hitCircle 1.2s ease-out infinite backwards;
+  animation-delay: calc(var(--i) * 0.3s);
+}
+
+.hitCircle::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text);
+  animation: approachRing 1.2s linear infinite backwards;
+  animation-delay: inherit;
+}
+
+/* Waits dimmed, lights up as the ring closes, pops on the tap, then fades
+   back in dimmed for the next pass. */
+@keyframes hitCircle {
+  0% {
+    opacity: 0.22;
+    transform: scale(0.85);
+  }
+  10%,
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+  51% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  72%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes approachRing {
+  0% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  41%,
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* ============================ the deal ============================ */
+.deal {
+  position: relative;
+  width: 160px;
+  height: 70px;
+  perspective: 500px;
+}
+
+/* --spread runs -2…2 across the hand: further out = lower and more tilted. */
+.dealCard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 36px;
+  margin: -20px 0 0 -13px;
+  transform-style: preserve-3d;
+  animation: dealFan 2.2s cubic-bezier(0.3, 0.7, 0.2, 1) infinite;
+}
+
+@keyframes dealFan {
+  0%,
+  4% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  22%,
+  84% {
+    transform: translate(
+        calc(var(--spread) * 28px),
+        calc(var(--spread) * var(--spread) * 2.4px)
+      )
+      rotate(calc(var(--spread) * 8deg));
+  }
+  96%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+.dealFlip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: dealFlip 2.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.07s);
+}
+
+@keyframes dealFlip {
+  0%,
+  24% {
+    transform: rotateY(0deg);
+  }
+  36%,
+  70% {
+    transform: rotateY(180deg);
+  }
+  82%,
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+.dealBack,
+.dealFace {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.dealBack {
+  border: 1px solid var(--accent);
+  background: repeating-linear-gradient(
+    45deg,
+    var(--accent) 0 3px,
+    color-mix(in srgb, var(--accent) 62%, var(--bg)) 3px 6px
+  );
+  box-shadow: inset 0 0 0 2px var(--bg-raised);
+}
+
+/* Cards are paper-white in both themes. */
+.dealFace {
+  transform: rotateY(180deg);
+  border: 1px solid #d6cfc2;
+  background: #f7f3ea;
+  color: #1c1c1e;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.dealRed {
+  color: #d6455d;
+}
+
+.dealPip {
+  font-size: 11px;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", sans-serif;
+}
+
+/* ============================ ducks ============================ */
+.ducks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 10px;
+}
+
+.duckRow {
+  display: flex;
+  gap: 12px;
+  /* sit the ducks slightly into the water line */
+  margin-bottom: -4px;
+}
+
+.duckling {
+  display: block;
+  transform-origin: 50% 90%;
+  animation: duckBob 1s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.15s);
+}
+
+@keyframes duckBob {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-9px) rotate(-9deg);
+  }
+}
+
+.duckWater {
+  display: block;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent);
+}
+
+/* The path repeats every 20px, so sliding it 20px loops seamlessly. */
+.duckWave {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: duckWave 1s linear infinite;
+}
+
+@keyframes duckWave {
+  to {
+    transform: translateX(-20px);
+  }
+}
+
+/* The global reduced-motion rule squeezes animations to 0.01ms, which makes a
+   looping animation strobe. Hold each loader on a readable still instead. */
+@media (prefers-reduced-motion: reduce) {
+  .loader *,
+  .loader *::before,
+  .loader *::after {
+    animation: none !important;
+  }
+  .orbitPivot {
+    transform: translateX(var(--gap));
+  }
+  .laneNote {
+    opacity: 1;
+    transform: translateY(calc(var(--step) * 9px));
+  }
+  .hitCircle::after {
+    transform: scale(1.5);
+    opacity: 0.6;
+  }
+  .dealCard {
+    transform: translate(
+        calc(var(--spread) * 28px),
+        calc(var(--spread) * var(--spread) * 2.4px)
+      )
+      rotate(calc(var(--spread) * 8deg));
+  }
+  .dealFlip {
+    transform: rotateY(180deg);
+  }
+}

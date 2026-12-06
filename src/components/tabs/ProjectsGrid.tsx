@@ -1,4 +1,5 @@
 import { PROJECTS, LANGUAGE_COLORS } from "@/content/projects";
+import ProjectPreview from "./ProjectPreview";
 import styles from "./tabs.module.css";
 
 /** GitHub-pinned-repos-style grid. Whole card links to the project. */
@@ -23,6 +24,7 @@ export default function ProjectsGrid() {
               <span className={`${styles.projectChip} mono`}>Public</span>
             </div>
             <p className={styles.projectDesc}>{project.description}</p>
+            {project.preview && <ProjectPreview preview={project.preview} />}
             {project.tags.length > 0 && (
               <div className={`${styles.projectFooter} mono`}>
                 {project.tags.map((tag) => (

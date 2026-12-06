@@ -1,41 +1,51 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Modal from "@/components/ui/Modal";
 import ShopPanel from "@/components/shop/ShopPanel";
 import PointsHud from "@/components/hud/PointsHud";
 import GameCard from "./GameCard";
 import ConnectFourBoard from "./ConnectFourBoard";
 import PongCanvas from "./PongCanvas";
+import SoundToggle from "./SoundToggle";
 import TienLenBoard from "./TienLenBoard";
 import type { GameId } from "@/lib/awards";
+import { primeSfx } from "@/lib/sfx";
 import styles from "./games.module.css";
 
 const GAMES: Array<{
   id: GameId;
   title: string;
-  blurb: string;
+  blurb: ReactNode;
   reward: string;
 }> = [
   {
     id: "tienlen",
     title: "tiến lên",
-    blurb:
-      "the 13-card game my family plays, heads-up against a robot version of me. it hoards its 2s, so play smart.",
+    blurb: "my childhood card game",
     reward: "60+ ◆ per win",
   },
   {
     id: "connect4",
     title: "connect four",
-    blurb:
-      "a minimax bot that never misses your open threes. double threats are the only way in.",
+    blurb: "good ol' minimax",
     reward: "90 ◆ per win",
   },
   {
     id: "pong",
     title: "pong",
-    blurb:
-      "the robot paddle tracks with a lag and an aim error. sharp angles beat it.",
+    blurb: (
+      <>
+        might be bad at ping pong but not at this &{" "}
+        <a
+          href="https://apps.apple.com/us/app/2-player-games-offline-games/id1465731199"
+          target="_blank"
+          rel="noreferrer"
+        >
+          2 player games
+        </a>
+      </>
+    ),
     reward: "50+ ◆ per win",
   },
 ];
@@ -76,7 +86,10 @@ export default function GamesSection() {
             title={game.title}
             blurb={game.blurb}
             reward={game.reward}
-            onPlay={() => setOpenGame(game.id)}
+            onPlay={() => {
+              primeSfx();
+              setOpenGame(game.id);
+            }}
           />
         ))}
       </div>
@@ -90,7 +103,10 @@ export default function GamesSection() {
       >
         {openGame && (
           <>
-            <h3 className={styles.modalTitle}>{TITLES[openGame]}</h3>
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>{TITLES[openGame]}</h3>
+              <SoundToggle />
+            </div>
             {openGame === "tienlen" && <TienLenBoard />}
             {openGame === "connect4" && <ConnectFourBoard />}
             {openGame === "pong" && <PongCanvas />}

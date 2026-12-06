@@ -5,6 +5,13 @@
 {$SITE_ADDRESS:http://localhost} {
 	encode zstd gzip
 
+	# Nothing here takes more than a short form, so refuse anything bigger at
+	# the door, before the app has to hold it in memory. The app enforces the
+	# same 64KB itself (src/lib/jsonBody.ts).
+	request_body {
+		max_size 64KB
+	}
+
 	header {
 		# Browsers ignore HSTS over plain HTTP, so the localhost default
 		# is unaffected; it only bites once Caddy serves real TLS.
