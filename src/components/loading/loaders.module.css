@@ -12,12 +12,18 @@
    Five tiles in a row. Two planets joined by an invisible arm: one sits on a
    tile while the other swings half a turn to the next tile, then they trade.
 
-   Three animations share one clock (10 beats per loop):
-     .orbitPivot  steps the pivot tile:        1 2 3 4 4 3 2 1 0 0
-     .orbitArm    picks which planet pivots:   A B A B B A B A B B
-     .orbitSpin   turns the arm 180° per beat, never stopping
+   The arm is one element with one animation, 10 beats per loop. Its transform
+   is always  translateX(pivot tile) rotate(turn) translateX(pivoting planet):
+     pivot tile        1 2 3 4 4 3 2 1 0 0
+     pivoting planet   A B A B B A B A B B
+     turn              180deg more every beat, never stopping
    Holding a tile for two beats (the 4 4 and 0 0) is the full-circle U-turn at
-   each end of the track. */
+   each end of the track.
+
+   It used to be three animations on three nested elements: two that stepped
+   and one that turned. iPhones run a turning animation on the GPU and a
+   stepping one on the page's own thread, and the two clocks drift, so the
+   swinging planet sailed past its tile before the pivot caught up. */
 .orbit {
   --beat: 0.27s;
   --gap: 34px;
@@ -69,52 +75,35 @@
   }
 }
 
-.orbitPivot {
+.orbitArm {
   position: absolute;
   top: 50%;
   left: 0;
-  animation: orbitPivot calc(var(--beat) * 10) step-end infinite;
+  transform: translateX(var(--gap)) rotate(180deg) translateX(0px);
+  animation: orbitArm calc(var(--beat) * 10) linear infinite;
 }
 
-@keyframes orbitPivot {
-  0% { transform: translateX(calc(var(--gap) * 1)); }
-  10% { transform: translateX(calc(var(--gap) * 2)); }
-  20% { transform: translateX(calc(var(--gap) * 3)); }
-  30% { transform: translateX(calc(var(--gap) * 4)); }
-  40% { transform: translateX(calc(var(--gap) * 4)); }
-  50% { transform: translateX(calc(var(--gap) * 3)); }
-  60% { transform: translateX(calc(var(--gap) * 2)); }
-  70% { transform: translateX(calc(var(--gap) * 1)); }
-  80% { transform: translateX(0); }
-  90% { transform: translateX(0); }
-}
-
-.orbitSpin {
-  animation: orbitSpin calc(var(--beat) * 2) linear infinite;
-  transform: rotate(180deg);
-}
-
-@keyframes orbitSpin {
-  from { transform: rotate(180deg); }
-  to { transform: rotate(540deg); }
-}
-
-.orbitArm {
-  animation: orbitArm calc(var(--beat) * 10) step-end infinite;
-}
-
-/* 0 = the ice planet is the pivot; one gap left = the fire planet is. */
+/* When the planets trade places the pivot moves a tile and the arm slides
+   back by one: two keyframes 0.01% apart that draw the same picture, so
+   nothing is seen to jump. The last translateX is 0 while the ice planet
+   is the pivot, one gap left while the fire planet is. */
 @keyframes orbitArm {
-  0% { transform: translateX(0); }
-  10% { transform: translateX(calc(var(--gap) * -1)); }
-  20% { transform: translateX(0); }
-  30% { transform: translateX(calc(var(--gap) * -1)); }
-  40% { transform: translateX(calc(var(--gap) * -1)); }
-  50% { transform: translateX(0); }
-  60% { transform: translateX(calc(var(--gap) * -1)); }
-  70% { transform: translateX(0); }
-  80% { transform: translateX(calc(var(--gap) * -1)); }
-  90% { transform: translateX(calc(var(--gap) * -1)); }
+  0% { transform: translateX(calc(var(--gap) * 1)) rotate(180deg) translateX(0px); }
+  10% { transform: translateX(calc(var(--gap) * 1)) rotate(360deg) translateX(0px); }
+  10.01% { transform: translateX(calc(var(--gap) * 2)) rotate(360deg) translateX(calc(var(--gap) * -1)); }
+  20% { transform: translateX(calc(var(--gap) * 2)) rotate(540deg) translateX(calc(var(--gap) * -1)); }
+  20.01% { transform: translateX(calc(var(--gap) * 3)) rotate(540deg) translateX(0px); }
+  30% { transform: translateX(calc(var(--gap) * 3)) rotate(720deg) translateX(0px); }
+  30.01% { transform: translateX(calc(var(--gap) * 4)) rotate(720deg) translateX(calc(var(--gap) * -1)); }
+  50% { transform: translateX(calc(var(--gap) * 4)) rotate(1080deg) translateX(calc(var(--gap) * -1)); }
+  50.01% { transform: translateX(calc(var(--gap) * 3)) rotate(1080deg) translateX(0px); }
+  60% { transform: translateX(calc(var(--gap) * 3)) rotate(1260deg) translateX(0px); }
+  60.01% { transform: translateX(calc(var(--gap) * 2)) rotate(1260deg) translateX(calc(var(--gap) * -1)); }
+  70% { transform: translateX(calc(var(--gap) * 2)) rotate(1440deg) translateX(calc(var(--gap) * -1)); }
+  70.01% { transform: translateX(calc(var(--gap) * 1)) rotate(1440deg) translateX(0px); }
+  80% { transform: translateX(calc(var(--gap) * 1)) rotate(1620deg) translateX(0px); }
+  80.01% { transform: translateX(0px) rotate(1620deg) translateX(calc(var(--gap) * -1)); }
+  100% { transform: translateX(0px) rotate(1980deg) translateX(calc(var(--gap) * -1)); }
 }
 
 .orbitPlanet {
@@ -450,9 +439,6 @@
   .loader *::before,
   .loader *::after {
     animation: none !important;
-  }
-  .orbitPivot {
-    transform: translateX(var(--gap));
   }
   .laneNote {
     opacity: 1;
