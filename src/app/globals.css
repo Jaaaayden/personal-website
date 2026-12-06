@@ -11,12 +11,17 @@
   /* text sitting on an accent-colored background */
   --accent-contrast: #121214;
   --nav-glass: rgba(18, 18, 20, 0.88);
-  --body-gradient: radial-gradient(
-    1200px 800px at 80% -10%,
-    #1a1a22 0%,
-    var(--bg) 55%
-  );
+  /* a cool glow top-right, plus a faint wash of the accent bottom-left */
+  --body-gradient:
+    radial-gradient(
+      900px 620px at -8% 108%,
+      color-mix(in srgb, var(--accent) 9%, transparent) 0%,
+      transparent 62%
+    ),
+    radial-gradient(1200px 800px at 80% -10%, #1c1c27 0%, transparent 55%);
   --radius: 10px;
+  /* height of the sticky top bar */
+  --nav-h: 72px;
   --duck: #f2c94c;
   --duck-beak: #e8912d;
   --duck-wing: #e0b83a;
@@ -57,11 +62,13 @@ html[data-theme="light"] {
   --text: #1c1c1e;
   --text-dim: #6e6a63;
   --nav-glass: rgba(240, 235, 226, 0.9);
-  --body-gradient: radial-gradient(
-    1200px 800px at 80% -10%,
-    #e7e0d2 0%,
-    var(--bg) 55%
-  );
+  --body-gradient:
+    radial-gradient(
+      900px 620px at -8% 108%,
+      color-mix(in srgb, var(--accent) 10%, transparent) 0%,
+      transparent 62%
+    ),
+    radial-gradient(1200px 800px at 80% -10%, #e7e0d2 0%, transparent 55%);
   /* Warm, lighter desk so the scene reads as part of the cream page instead
      of a dark blob. Silver monitor bezel + a lit screen, oak-toned wood. */
   --desk-wood: #b08a5f;
@@ -87,6 +94,12 @@ html:not([data-theme="light"]) {
   color-scheme: dark;
 }
 
+@media (max-width: 640px) {
+  :root {
+    --nav-h: 60px;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -109,8 +122,9 @@ body {
   display: flex;
   flex-direction: column;
   color: var(--text);
-  background: var(--body-gradient) fixed;
   background-color: var(--bg);
+  background-image: var(--body-gradient);
+  background-attachment: fixed;
   transition:
     background-color 0.25s,
     color 0.25s;
@@ -201,6 +215,27 @@ h3 {
   color: var(--text-dim);
 }
 
+/* Entrance: a .rise element stays hidden under the loading screen, then
+   floats up once the loader starts to lift (LoadingScreen sets data-ready).
+   --rise staggers siblings: 0, 1, 2… The animation has no end keyframe, so
+   nothing is left transformed afterwards. */
+.rise {
+  opacity: 0;
+}
+
+html[data-ready] .rise {
+  opacity: 1;
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--rise, 0) * 70ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -219,5 +254,14 @@ h3 {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* The shop's osu! cursor is drawn on a canvas (CosmeticsEffects), so the
+   real pointer steps aside. Mouse users only: touch has no pointer to hide. */
+@media (pointer: fine) {
+  html[data-osu-cursor],
+  html[data-osu-cursor] * {
+    cursor: none !important;
   }
 }

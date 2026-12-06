@@ -37,11 +37,11 @@ export const SHOP_ITEMS: ShopItem[] = [
   },
   {
     id: "cursor-trail",
-    name: "Cursor Trail",
+    name: "osu! Cursor",
     kind: "effect",
     price: 150,
-    preview: "✨",
-    description: "A little sparkle follows your cursor around.",
+    preview: "🟡",
+    description: "Trade your pointer for my osu! cursor, comet trail included.",
   },
   {
     id: "confetti",

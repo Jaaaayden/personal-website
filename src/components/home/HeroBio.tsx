@@ -66,21 +66,28 @@ function renderRich(text: string) {
 }
 
 /**
- * Hero bio that swaps with the active tab. The first paragraph renders as a
- * bold lead line. Must be used inside a <Suspense> boundary (useSearchParams
- * requirement).
+ * Hero bio that swaps with the active tab. Must be used inside a <Suspense>
+ * boundary (useSearchParams requirement).
  */
 export default function HeroBio() {
   const tab = useSearchParams().get("tab");
   const paragraphs = tab === "hobbies" ? BIO.hobbies : BIO.work;
 
   return (
-    <div className={styles.heroAbout}>
+    <div
+      className={`${styles.heroAbout} rise`}
+      style={{ "--rise": 3 } as React.CSSProperties}
+    >
       {paragraphs.map((paragraph) => {
-        const isNote = typeof paragraph === "object";
-        const text = isNote ? paragraph.text : paragraph;
+        const text = typeof paragraph === "string" ? paragraph : paragraph.text;
+        const className =
+          typeof paragraph === "string"
+            ? undefined
+            : "lead" in paragraph
+              ? styles.bioLead
+              : styles.bioNote;
         return (
-          <p key={text} className={isNote ? styles.bioNote : undefined}>
+          <p key={text} className={className}>
             {renderRich(text)}
           </p>
         );

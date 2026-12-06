@@ -5,6 +5,7 @@ import Nav from "@/components/nav/Nav";
 import Footer from "@/components/footer/Footer";
 import DeskScene from "@/components/desk/DeskScene";
 import CosmeticsEffects from "@/components/effects/CosmeticsEffects";
+import Backdrop from "@/components/backdrop/Backdrop";
 import LoadingScreen from "@/components/loading/LoadingScreen";
 import "./globals.css";
 
@@ -38,6 +39,9 @@ export default function RootLayout({
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <LoadingScreen />
+        <Suspense fallback={null}>
+          <Backdrop />
+        </Suspense>
         <Suspense fallback={null}>
           <Nav />
         </Suspense>

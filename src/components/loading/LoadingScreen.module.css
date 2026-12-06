@@ -6,39 +6,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
   opacity: 1;
   transition: opacity 0.4s ease; /* keep in sync with FADE_MS */
+}
+
+/* A little larger than life when it has the whole screen to itself. */
+.overlay > * {
+  scale: 1.2;
 }
 
 .leaving {
   opacity: 0;
   pointer-events: none;
-}
-
-.dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: dotWave 1s ease-in-out infinite;
-}
-
-.dot:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.dot:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@keyframes dotWave {
-  0%,
-  60%,
-  100% {
-    transform: translateY(0);
-  }
-  30% {
-    transform: translateY(-10px);
-  }
 }

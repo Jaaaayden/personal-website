@@ -13,30 +13,9 @@ import {
   type TienLenState,
 } from "@/games/tienlen/types";
 import { useGameStore } from "@/store/gameStore";
+import RoboJayden from "./RoboJayden";
 import TienLenRules from "./TienLenRules";
 import styles from "./games.module.css";
-
-// Swap for "/robo-jayden.png" (or a bitmoji) once a reference picture lands
-// in public/ — the placeholder frame renders until then.
-const ROBOT_AVATAR_SRC: string | null = null;
-
-function RobotAvatar() {
-  if (ROBOT_AVATAR_SRC) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={ROBOT_AVATAR_SRC}
-        alt="robo-jayden"
-        className={styles.tlAvatarImg}
-      />
-    );
-  }
-  return (
-    <span className={styles.tlAvatarPlaceholder} title="🤖">
-      🤖
-    </span>
-  );
-}
 
 function cardLabel(id: number): string {
   const card = cardFromId(id);
@@ -177,7 +156,7 @@ export default function TienLenBoard() {
               botTurn ? styles.tlAvatarActive : ""
             }`}
           >
-            <RobotAvatar />
+            <RoboJayden thinking={botTurn} />
           </div>
           {botCards > 0 && (
             <div className={styles.tlDealerCards} aria-hidden>

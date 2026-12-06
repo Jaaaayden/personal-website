@@ -1,0 +1,84 @@
+.main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 4rem clamp(1rem, 4vw, 2.5rem) 8rem;
+}
+
+.header {
+  margin-bottom: 2.25rem;
+  max-width: 640px;
+}
+
+.header p {
+  margin: 0.4rem 0 0;
+}
+
+.header code {
+  font-size: 0.85em;
+  color: var(--text);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  letter-spacing: -0.02em;
+}
+
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Same background as the real overlay, so each tile shows the true colors. */
+.stage {
+  height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem 1.25rem;
+  flex: 1;
+}
+
+.name {
+  margin: 0;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.live {
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.blurb {
+  margin: 0;
+  flex: 1;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}

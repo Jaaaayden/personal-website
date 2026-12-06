@@ -22,10 +22,38 @@ import { chromium } from "file:///C:/Users/jayde/Documents/GitHub/personal-websi
 ## Gotchas
 
 - A full-viewport loading overlay (`[role="status"][aria-label="loading"]`)
-  covers the page for ~1.1s after load. Wait ~1400ms after `load` before
-  interacting; screenshot right after `domcontentloaded` to capture it.
-- There are multiple `<canvas>` elements (cosmetics/confetti). The pong board
-  is `canvas[class*="pongCanvas"]`.
+  covers the page for ~1.4s after load (1s hold + 0.4s fade). Wait ~1800ms
+  after `load` before interacting; screenshot ~450ms after `domcontentloaded`
+  to capture it. Hero text stays at opacity 0 until the overlay starts to
+  fade (`<html data-ready>`).
+- `/lab/loaders` shows every loading animation; `▶ play full screen` plays
+  one as the real overlay for ~3s.
+- There are multiple `<canvas>` elements (the drifting backdrop at z-index -1,
+  cosmetics/confetti/click rings on top). The pong board is
+  `canvas[class*="pongCanvas"]`.
+- The backdrop uses `Math.random`; override it in `addInitScript` with a
+  seeded generator when two runs need the same drifters.
+- Photo tracks (`[class*="trackViewport"]` on `/?tab=hobbies`) move by
+  transform from one rAF loop: read the track's `transform` matrix, not
+  `scrollLeft`. They glide for ~1.4s after a drag; a Playwright
+  `mouse.move` with no `steps` reads as a very fast fling.
+- Every project card's hover picture is portalled to `<body>`
+  (`[class*="previewFloat"]`, `data-shown` while visible). With
+  `hasTouch`/`isMobile` it renders inside the card instead.
+- On desktop windows under 860px tall the first screen (`[class*="fold"]`)
+  has CSS `zoom` below 1, so check layout at 1440x900 and 1420x700.
+- Backdrop trails: `canvas.getContext("2d").reset()` on
+  `canvas[class*="backdrop"]`, wait, and the painted share of the bitmap
+  should stay under ~1%.
+- The backdrop has two sets: cards and gems everywhere, plus hit circles,
+  grass blocks, notes and planets on `/?tab=hobbies` only (it fades over
+  ~0.6s when the tab changes). Hit circles burst every few seconds, when
+  their ring closes or they touch the bottom or a side. Purple circle
+  pixels: `b > 1.3g && b > r && r > g`.
+- The shop's osu cursor: seed localStorage `jl-portfolio-v1` with
+  `{state:{owned:["cursor-trail"],equipped:{cursorTrail:true,...}},version:3}`;
+  `<html data-osu-cursor>` is set on the first mouse move and it draws on
+  the z-index 200 canvas.
 - Game cards: `div.card:has(h3:text-is("<title>"))`, titles are lowercase
   ("tiến lên", "connect four", "pong"). Click their `play` button; games open
   in a modal (Escape closes).

@@ -1,9 +1,15 @@
-/** A bio line; `note: true` renders it smaller and bold. */
-export type BioParagraph = string | { text: string; note: true };
+/**
+ * A bio line. `lead: true` renders it as the bold opening line, `note: true`
+ * smaller and bold.
+ */
+export type BioParagraph =
+  | string
+  | { text: string; lead: true }
+  | { text: string; note: true };
 
 export const BIO: Record<"work" | "hobbies", BioParagraph[]> = {
   work: [
-    "CS student @ UCLA",
+    { text: "CS student @ UCLA", lead: true },
     "Currently working for the Department of Economics, preventing bruinwalk.com site outages for my fellow bruins registering for classes, and dabbling into game development/AI safety! If any of that intrigues you, reach out to me at jaydenle@ucla.edu!",
   ],
   hobbies: [

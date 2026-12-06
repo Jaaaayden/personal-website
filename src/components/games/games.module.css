@@ -3,6 +3,8 @@
   /* The fold above already pushes this below the viewport; keep a modest gap. */
   margin-top: 3rem;
   padding-bottom: 4rem;
+  /* a jump to #games stops with the heading clear of the sticky nav */
+  scroll-margin-top: calc(var(--nav-h) + 1rem);
 }
 
 .sectionHeader {
@@ -292,33 +294,98 @@
 }
 
 .tlAvatarLarge {
-  width: 84px;
-  height: 84px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
-  border: 2px dashed var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border: 2px solid var(--border);
   background: var(--bg-raised);
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.8);
   overflow: hidden;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .tlAvatarActive {
   border-color: var(--accent);
-  box-shadow: 0 0 18px var(--accent-dim);
+  box-shadow: 0 0 20px var(--accent-dim);
 }
 
-.tlAvatarImg {
+/* robo-jayden's portrait (RoboJayden.tsx) */
+.robo {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
 }
 
-.tlAvatarPlaceholder {
-  font-size: 2.2rem;
-  filter: grayscale(0.3);
+.roboSkyNear {
+  stop-color: color-mix(in srgb, var(--accent) 34%, var(--bg-raised));
+}
+
+.roboSkyFar {
+  stop-color: var(--bg-raised);
+}
+
+.roboBulb {
+  fill: var(--accent);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.roboEyes {
+  fill: color-mix(in srgb, var(--accent) 55%, #fff);
+  filter: drop-shadow(0 0 2.5px var(--accent));
+}
+
+.roboEyes rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: roboBlink 5.2s infinite;
+}
+
+.roboThinking .roboEyes {
+  animation: roboScan 1.1s ease-in-out infinite alternate;
+}
+
+.roboThinking .roboBulb {
+  animation: roboPulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes roboBlink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes roboScan {
+  from {
+    transform: translateX(-2.6px);
+  }
+  to {
+    transform: translateX(2.6px);
+  }
+}
+
+@keyframes roboPulse {
+  from {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roboEyes,
+  .roboEyes rect,
+  .roboBulb {
+    animation: none !important;
+  }
 }
 
 /* the dealer's held cards, fanned face-down at their chest */

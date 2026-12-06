@@ -13,6 +13,12 @@ const EMPTY_HINTS: Record<GalleryTag, string> = {
   achievements: "🏆",
 };
 
+const TAGS = Object.keys(GALLERY_SECTIONS) as GalleryTag[];
+/** Filtered once: a fresh array each render would restart every strip. */
+const ITEMS_BY_TAG = Object.fromEntries(
+  TAGS.map((tag) => [tag, GALLERY.filter((item) => item.tag === tag)]),
+) as Record<GalleryTag, typeof GALLERY>;
+
 /**
  * Photo wall grouped into food / places / achievements sections. Food and
  * places render as draggable parallax tracks; achievements stays a grid.
@@ -20,8 +26,8 @@ const EMPTY_HINTS: Record<GalleryTag, string> = {
 export default function GalleryGrid() {
   return (
     <div className={styles.galleryStack}>
-      {(Object.keys(GALLERY_SECTIONS) as GalleryTag[]).map((tag) => {
-        const items = GALLERY.filter((item) => item.tag === tag);
+      {TAGS.map((tag) => {
+        const items = ITEMS_BY_TAG[tag];
         if (tag !== "achievements") {
           return (
             <div key={tag}>

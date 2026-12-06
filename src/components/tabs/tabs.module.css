@@ -8,28 +8,128 @@
   margin: 0 0 0.6rem;
 }
 
-/* ---- pinned projects ---- */
-.projectsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+/* A heading with something at its right end. */
+.subheadingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 1rem;
+  margin-bottom: 0.6rem;
 }
 
-.projectCard {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 1rem 1.25rem;
-  color: inherit;
+.subheadingRow .subheading {
+  margin: 0;
+}
+
+/* "games ↓": jumps to the arcade under the fold. Hover or focus spells out
+   the whole sentence, "there are games down here ↓". */
+.gamesJump {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  white-space: pre;
+  text-decoration: none;
   transition:
+    color 0.15s,
     border-color 0.15s,
     background 0.15s;
 }
 
-.projectCard:hover {
-  text-decoration: none;
-  border-color: var(--text-dim);
+.gamesJump:hover,
+.gamesJump:focus-visible {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   background: var(--bg-hover);
+  text-decoration: none;
+}
+
+.gamesJumpMore {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.25s;
+}
+
+.gamesJump:hover .gamesJumpMore,
+.gamesJump:focus-visible .gamesJumpMore {
+  max-width: 11ch;
+  opacity: 1;
+}
+
+.gamesJumpArrow {
+  margin-left: 0.4rem;
+  color: var(--accent);
+  animation: gamesJumpNudge 1.8s ease-in-out infinite;
+}
+
+@keyframes gamesJumpNudge {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  80% {
+    translate: 0 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gamesJumpMore {
+    transition: none;
+  }
+  .gamesJumpArrow {
+    animation: none;
+  }
+}
+
+/* ---- pinned projects ---- */
+.projectsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.8rem;
+}
+
+.projectCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.8rem 1.15rem;
+  color: inherit;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+/* a picked-up card: lifts, and its edge takes the accent */
+a.projectCard:hover {
+  text-decoration: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--bg-hover);
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* The lift moves the card off a pointer resting on its bottom edge; this
+   strip keeps that pointer over the card, so it doesn't bob up and down. */
+a.projectCard:hover::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 4px;
 }
 
 .projectHeader {
@@ -64,6 +164,87 @@
   padding: 0 0.5rem;
   font-size: 0.7rem;
   color: var(--text-dim);
+}
+
+/* ---- project photo preview ---- */
+/* Floating copy: follows the cursor, positioned by ProjectPreview. */
+.previewFloat {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90; /* over the nav, under modals and the loading screen */
+  width: 280px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.previewFigure {
+  display: block;
+  padding: 6px 6px 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 12px;
+  background: var(--bg-raised);
+  box-shadow: 0 22px 44px -18px rgb(0 0 0 / 0.75);
+  opacity: 0;
+  scale: 0.88;
+  transition:
+    opacity 0.16s ease,
+    scale 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.previewFloat[data-shown] .previewFigure {
+  opacity: 1;
+  scale: 1;
+}
+
+.previewPhoto {
+  position: relative;
+  display: block;
+  aspect-ratio: var(--preview-aspect, 16 / 10);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.previewImg {
+  object-fit: cover;
+  object-position: center 30%;
+}
+
+.previewCaption {
+  display: block;
+  padding: 0.45rem 0.25rem 0.5rem;
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+
+/* In-card copy: only where there is no hover to trigger the floating one. */
+.previewInline {
+  display: none;
+}
+
+@media (hover: none) {
+  .previewInline {
+    display: block;
+  }
+  /* a banner-shaped crop, so six cards of pictures don't bury the page */
+  .previewInline .previewPhoto {
+    aspect-ratio: 2 / 1;
+  }
+  .previewInline .previewCaption {
+    padding-bottom: 0;
+  }
+  .previewFloat {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previewFigure {
+    scale: 1;
+    transition: opacity 0.16s ease;
+  }
 }
 
 .projectDesc {
@@ -223,10 +404,28 @@ a.galleryItem:hover .galleryTile {
 
 /* ---- draggable photo track (good eats / cool places) ---- */
 .trackViewport {
+  /* set by the track script: how much of each edge to fade out */
+  --fade-left: 0px;
+  --fade-right: 0px;
   overflow: hidden;
+  overflow: clip; /* never scrolls, so a focused photo can't shift the box */
   cursor: grab;
   /* horizontal drags belong to the track; keep vertical page scroll native */
   touch-action: pan-y;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-left),
+    #000 calc(100% - var(--fade-right)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-left),
+    #000 calc(100% - var(--fade-right)),
+    transparent
+  );
 }
 
 .trackViewport:active {
@@ -234,21 +433,22 @@ a.galleryItem:hover .galleryTile {
 }
 
 .track {
+  position: relative; /* frames measure their offset from here */
   display: flex;
-  gap: 0.8rem;
+  gap: 0.9rem;
   width: max-content;
   user-select: none;
+  will-change: transform;
 }
 
 .trackItem {
-  width: clamp(150px, 24vmin, 210px);
+  width: clamp(160px, 28vmin, 250px);
   flex-shrink: 0;
 }
 
-/* Landscape shots opt in via `wide`; same height as the 5/7 tiles, but a
-   touch narrower than the photo so the drag parallax still pans. */
+/* Landscape shots opt in via `wide`: same height as the 5/7 frames. */
 .trackItemWide {
-  width: clamp(240px, 38.4vmin, 336px);
+  width: clamp(256px, 44.8vmin, 400px);
 }
 
 .trackItemWide .trackTile {
@@ -267,10 +467,25 @@ a.trackItem:hover .trackTile {
   border-color: var(--text-dim);
 }
 
+/* The photo is drawn wider than its frame (--pan-scale, from trackMotion.ts)
+   and the track script slides it sideways as the frame crosses the screen.
+   Until the script runs it sits centred. */
+.trackPan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% * var(--pan-scale, 1.3));
+  transform: translate3d(
+    calc((1 - var(--pan-scale, 1.3)) / var(--pan-scale, 1.3) * 50%),
+    0,
+    0
+  );
+  will-change: transform;
+}
+
 .trackImg {
   object-fit: cover;
-  /* parallax rest position; the drag animates this toward 0% */
-  object-position: 100% center;
   pointer-events: none;
 }
 

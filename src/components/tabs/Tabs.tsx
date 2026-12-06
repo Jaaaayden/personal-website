@@ -9,7 +9,10 @@ export default function Tabs() {
   const tab = useSearchParams().get("tab") ?? "work";
 
   return (
-    <section className={styles.section}>
+    <section
+      className={`${styles.section} rise`}
+      style={{ "--rise": 4 } as React.CSSProperties}
+    >
       {tab === "hobbies" ? <HobbiesTab /> : <WorkTab />}
     </section>
   );
