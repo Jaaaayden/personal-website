@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import {
   THEME_KEY,
   applySavedTheme,
-  applyTheme,
+  chooseTheme,
   useTheme,
 } from "@/lib/useTheme";
 import styles from "./Nav.module.css";
@@ -36,14 +36,7 @@ export default function ThemeToggle() {
     };
   }, []);
 
-  const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    // Saved first: the watcher above would otherwise put the old one back.
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {}
-    applyTheme(next);
-  };
+  const toggle = () => chooseTheme(theme === "dark" ? "light" : "dark");
 
   return (
     <button
