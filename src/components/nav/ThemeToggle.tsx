@@ -1,18 +1,48 @@
 "use client";
 
-import { THEME_EVENT, THEME_KEY, useTheme } from "@/lib/useTheme";
+import { useEffect } from "react";
+import {
+  THEME_KEY,
+  applySavedTheme,
+  applyTheme,
+  useTheme,
+} from "@/lib/useTheme";
 import styles from "./Nav.module.css";
 
 export default function ThemeToggle() {
   const theme = useTheme();
 
+  // Keep this page on the saved theme when it changes somewhere else.
+  useEffect(() => {
+    // The theme was toggled in another tab of the site.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === THEME_KEY) applySavedTheme();
+    };
+    // Something removed or rewrote the attribute on <html>.
+    const watcher = new MutationObserver(applySavedTheme);
+    watcher.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    window.addEventListener("storage", onStorage);
+    // Back from the back/forward cache, or the tab was in the background.
+    window.addEventListener("pageshow", applySavedTheme);
+    document.addEventListener("visibilitychange", applySavedTheme);
+    return () => {
+      watcher.disconnect();
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", applySavedTheme);
+      document.removeEventListener("visibilitychange", applySavedTheme);
+    };
+  }, []);
+
   const toggle = () => {
     const next = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
+    // Saved first: the watcher above would otherwise put the old one back.
     try {
       localStorage.setItem(THEME_KEY, next);
     } catch {}
-    window.dispatchEvent(new Event(THEME_EVENT));
+    applyTheme(next);
   };
 
   return (
