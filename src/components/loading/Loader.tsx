@@ -29,13 +29,9 @@ function Orbit() {
           style={vars({ "--i": i, "--hit1": first, "--hit2": second })}
         />
       ))}
-      <div className={styles.orbitPivot}>
-        <div className={styles.orbitSpin}>
-          <div className={styles.orbitArm}>
-            <span className={`${styles.orbitPlanet} ${styles.orbitIce}`} />
-            <span className={`${styles.orbitPlanet} ${styles.orbitFire}`} />
-          </div>
-        </div>
+      <div className={styles.orbitArm}>
+        <span className={`${styles.orbitPlanet} ${styles.orbitIce}`} />
+        <span className={`${styles.orbitPlanet} ${styles.orbitFire}`} />
       </div>
     </div>
   );

@@ -28,6 +28,11 @@ import { chromium } from "file:///C:/Users/jayde/Documents/GitHub/personal-websi
   fade (`<html data-ready>`).
 - `/lab/loaders` shows every loading animation; `▶ play full screen` plays
   one as the real overlay for ~3s.
+- The orbit loader's planets move by one animation on `[class*="orbitArm"]`
+  (2.7s loop). To check their path, pause it, set `currentTime`, and read
+  the planets' boxes. iPhones run stepped (`steps()`, `step-end`)
+  animations off the GPU, so never pair one with a smooth animation that
+  has to stay in step with it.
 - There are multiple `<canvas>` elements (the drifting backdrop at z-index -1,
   cosmetics/confetti/click rings on top). The pong board is
   `canvas[class*="pongCanvas"]`.
@@ -80,6 +85,19 @@ import { chromium } from "file:///C:/Users/jayde/Documents/GitHub/personal-websi
 - Spotify: `/api/spotify/now-playing` returns `{"status":"off"}` when the
   SPOTIFY_* env vars are empty; the hobbies-tab widget renders nothing then.
 - Light theme: `addInitScript(() => localStorage.setItem("jl-theme", "light"))`.
+  The theme is `data-theme` on `<html>` (absent = dark) and follows
+  `localStorage` across tabs: two pages in one context stay in step, and a
+  removed attribute is put back. The page colour is on `<html>`, the glows
+  on `body::before`. The blog has no posts yet ("coming soon.").
+- iPhone browsers all run Safari's engine. Playwright's WebKit is installed
+  (`webkit.launch()`, `devices["iPhone 14"]`, `tap()` not `click()`); it is
+  the closest available, but a clean run there does not prove real iOS.
+  Android Chrome's "dark theme for sites": launch Chromium with
+  `--enable-features=WebContentsForceDark --blink-settings=forceDarkModeEnabled=true`.
+- A theme change turns transitions off for one tick (`applyTheme`), so
+  nothing fades; read colours ~300ms after a toggle.
+- The secret page counts 3 new visitor IDs per IP per hour; a sweep that
+  opens it in many fresh contexts will see 429s from `/api/secret-visitors`.
 
 ## Flows worth driving
 
