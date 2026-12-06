@@ -3,10 +3,10 @@
 import { useEffect, useRef } from "react";
 import { useGameStore } from "@/store/gameStore";
 import {
-  CURSOR_GLOW_RADIUS,
   TRAIL_GLOW_RADIUS,
   TRAIL_LIFE,
   type Point,
+  cursorRule,
   cursorSprite,
   trailSprite,
   trailStamps,
@@ -51,8 +51,9 @@ function accentColor(): string {
 
 /**
  * Applies the purchased accent theme to <html data-accent> and runs a single
- * overlay canvas for the click rings, the osu! cursor (which replaces the
- * mouse pointer while equipped) and the win confetti.
+ * overlay canvas for the click rings, the osu! cursor's trail and the win
+ * confetti. The osu! cursor itself is a real cursor image (see osuCursor.ts).
+ * The canvas is only redrawn while one of those is on screen.
  */
 export default function CosmeticsEffects() {
   const accent = useGameStore((s) => s.equipped.accent);
@@ -68,41 +69,57 @@ export default function CosmeticsEffects() {
     document.documentElement.dataset.accent = accent ?? "";
   }, [accent]);
 
-  // globals.css hides the real pointer while <html data-osu-cursor> is set.
-  // The loop below sets it on the first mouse move, once it knows where to
-  // draw the replacement; this clears it when the cursor is unequipped.
+  // While equipped, the pointer is the osu! cursor image wherever
+  // <html data-osu-cursor> is set.
   useEffect(() => {
     osuCursorRef.current = cursorTrail;
+    if (!cursorTrail) return;
+    const style = document.createElement("style");
+    style.textContent = cursorRule(
+      cursorSprite(1).toDataURL(),
+      cursorSprite(2).toDataURL(),
+    );
+    document.head.append(style);
+    document.documentElement.dataset.osuCursor = "";
     return () => {
+      style.remove();
       delete document.documentElement.dataset.osuCursor;
     };
   }, [cursorTrail]);
 
-  // One rAF loop drives the cursor, its trail, the rings and the confetti.
+  // One rAF loop drives the cursor's trail, the rings and the confetti.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let cursorImg: HTMLCanvasElement | null = null;
     let trailImg: HTMLCanvasElement | null = null;
+    let ratio = 1;
+    // Past 2x the extra pixels only cost fill rate on a full-screen layer.
+    const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+    // The canvas's CSS box. It is narrower than the window when the page has
+    // a scrollbar; sizing the bitmap from the window instead squeezed it
+    // sideways and drew everything a few px left of the pointer.
+    let boxWidth = 0;
+    let boxHeight = 0;
     const resize = () => {
-      canvas.width = window.innerWidth * devicePixelRatio;
-      canvas.height = window.innerHeight * devicePixelRatio;
-      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-      // Redrawn at the new pixel ratio the next time they're needed.
-      cursorImg = null;
+      ratio = pixelRatio();
+      boxWidth = canvas.clientWidth;
+      boxHeight = canvas.clientHeight;
+      canvas.width = Math.round(boxWidth * ratio);
+      canvas.height = Math.round(boxHeight * ratio);
+      // Redrawn at the new pixel ratio the next time it's needed.
       trailImg = null;
     };
     resize();
     window.addEventListener("resize", resize);
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    // The same test globals.css uses to hide the real pointer.
+    // The same test the cursor's style rule uses.
     const finePointer = window.matchMedia("(pointer: fine)");
     const stamps: Stamp[] = [];
-    /** Where the mouse is, or null while it's off the page. */
+    /** Where the mouse was last seen, or null while it's off the page. */
     let cursor: Point | null = null;
     let carried = 0;
 
@@ -110,7 +127,6 @@ export default function CosmeticsEffects() {
       if (e.pointerType === "touch") return;
       const next = { x: e.clientX, y: e.clientY };
       const osu = osuCursorRef.current && finePointer.matches;
-      if (osu) document.documentElement.dataset.osuCursor = "";
       if (osu && cursor && !reducedMotion.matches) {
         const [laid, rest] = trailStamps(cursor, next, carried);
         carried = rest;
@@ -121,8 +137,8 @@ export default function CosmeticsEffects() {
       }
       cursor = next;
     };
-    // The mouse left the window, or went into an embedded player that keeps
-    // its own pointer: don't leave a cursor stuck where it was last seen.
+    // The mouse left the window, or went into an embedded player: when it
+    // comes back somewhere else, that isn't a stroke for the trail to fill.
     const onLeave = () => {
       cursor = null;
     };
@@ -133,7 +149,7 @@ export default function CosmeticsEffects() {
     window.addEventListener("pointerover", onOver);
     document.documentElement.addEventListener("pointerleave", onLeave);
 
-    const onDown = (e: PointerEvent) => {
+    const ring = (e: MouseEvent) => {
       if (reducedMotion.matches) return;
       // Not inside a game: the boards have their own feedback.
       if (e.target instanceof Element && e.target.closest('[role="dialog"]')) {
@@ -141,7 +157,20 @@ export default function CosmeticsEffects() {
       }
       ringsRef.current.push({ x: e.clientX, y: e.clientY, life: RING_LIFE });
     };
+    // A mouse gets its ring on the press, like a rhythm-game hit. A finger
+    // or pen gets it on the tap: its press may be the start of a scroll or a
+    // drag instead. Right and middle presses aren't clicks.
+    let mouseDown = false;
+    const onDown = (e: PointerEvent) => {
+      mouseDown = e.pointerType === "mouse";
+      if (mouseDown && e.button === 0) ring(e);
+    };
+    const onClick = (e: MouseEvent) => {
+      // detail 0 is a keyboard "click", which has no position to mark.
+      if (!mouseDown && e.detail > 0) ring(e);
+    };
     window.addEventListener("pointerdown", onDown);
+    window.addEventListener("click", onClick);
 
     let last = performance.now();
     let painted = false;
@@ -150,10 +179,7 @@ export default function CosmeticsEffects() {
       last = now;
       rafRef.current = requestAnimationFrame(tick);
       const particles = particlesRef.current;
-      const showCursor =
-        osuCursorRef.current && finePointer.matches && cursor !== null;
       const busy =
-        showCursor ||
         stamps.length > 0 ||
         particles.length > 0 ||
         ringsRef.current.length > 0;
@@ -163,12 +189,20 @@ export default function CosmeticsEffects() {
       painted = busy;
       // Wipe the whole bitmap and set the scale every frame, in case the
       // browser handed the canvas back with its state reset.
+      // Zoomed, moved to another screen, or the scrollbar came or went.
+      if (
+        pixelRatio() !== ratio ||
+        canvas.clientWidth !== boxWidth ||
+        canvas.clientHeight !== boxHeight
+      ) {
+        resize();
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
       if (stamps.length > 0) {
-        trailImg ??= trailSprite(devicePixelRatio);
+        trailImg ??= trailSprite(ratio);
         const size = TRAIL_GLOW_RADIUS * 2;
         for (let i = stamps.length - 1; i >= 0; i--) {
           const stamp = stamps[i];
@@ -223,18 +257,6 @@ export default function CosmeticsEffects() {
         }
       }
       ctx.globalAlpha = 1;
-      // Last, so the cursor sits over everything else on the canvas.
-      if (showCursor && cursor) {
-        cursorImg ??= cursorSprite(devicePixelRatio);
-        const size = CURSOR_GLOW_RADIUS * 2;
-        ctx.drawImage(
-          cursorImg,
-          cursor.x - CURSOR_GLOW_RADIUS,
-          cursor.y - CURSOR_GLOW_RADIUS,
-          size,
-          size,
-        );
-      }
     };
     rafRef.current = requestAnimationFrame(tick);
 
@@ -245,6 +267,7 @@ export default function CosmeticsEffects() {
       window.removeEventListener("pointerover", onOver);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("click", onClick);
     };
   }, []);
 

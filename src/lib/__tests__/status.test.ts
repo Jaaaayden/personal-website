@@ -29,15 +29,16 @@ describe("homeTime", () => {
 describe("guessActivity", () => {
   it("has a guess for every hour of the day", () => {
     for (let hour = 0; hour < 24; hour++) {
-      expect(guessActivity(hour)).toMatch(/^probably /);
+      // Most start "probably"; the small hours are "(hopefully) asleep".
+      expect(guessActivity(hour)).toMatch(/^(probably|\(hopefully\)) \S/);
     }
   });
 
   it("switches guesses on the hour boundaries", () => {
     expect(guessActivity(0)).toBe("probably doomscrolling");
     expect(guessActivity(2)).toBe("probably doomscrolling");
-    expect(guessActivity(3)).toBe("probably asleep");
-    expect(guessActivity(8)).toBe("probably asleep");
+    expect(guessActivity(3)).toBe("(hopefully) asleep");
+    expect(guessActivity(8)).toBe("(hopefully) asleep");
     expect(guessActivity(9)).toBe("probably thinking about my next meal");
     expect(guessActivity(20)).toBe("probably thinking about my next meal");
     expect(guessActivity(21)).toBe("probably playing cards");

@@ -13,11 +13,14 @@ import {
   type Outcome,
 } from "@/games/connect4/engine";
 import { chooseMove } from "@/games/connect4/bot";
+import { playSfx } from "@/lib/sfx";
 import { useGameStore } from "@/store/gameStore";
 import styles from "./games.module.css";
 
 /** Fall time scales with distance, roughly like gravity (t ∝ √h). */
 const dropMs = (row: number) => Math.round(120 + 140 * Math.sqrt(row + 1));
+/** The piece first touches down 64% of the way through its fall (c4fall). */
+const landSeconds = (row: number) => (dropMs(row) * 0.64) / 1000;
 
 export default function ConnectFourBoard() {
   const [board, setBoard] = useState<Board>(emptyBoard);
@@ -72,6 +75,8 @@ export default function ConnectFourBoard() {
   const finish = (result: Outcome, finalBoard: Board) => {
     setOutcome(result);
     setTurn("over");
+    // After the last piece has landed.
+    playSfx(result === 1 ? "win" : result === 2 ? "lose" : "pass", 0.6);
     if (!awardedRef.current) {
       awardedRef.current = true;
       const raw = result === 1 ? 90 : result === "draw" ? 10 : 0;
@@ -87,6 +92,7 @@ export default function ConnectFourBoard() {
     const row = landingRow(board, col);
     if (turn !== "human" || row < 0) return;
     const next = drop(board, col, 1);
+    playSfx("drop", landSeconds(row));
     setBoard(next);
     setLastDrop({ row, col });
     const result = checkWin(next);
@@ -100,6 +106,7 @@ export default function ConnectFourBoard() {
       const col = chooseMove(board);
       const row = landingRow(board, col);
       const next = drop(board, col, 2);
+      playSfx("drop", landSeconds(row));
       setBoard(next);
       setLastDrop({ row, col });
       const result = checkWin(next);

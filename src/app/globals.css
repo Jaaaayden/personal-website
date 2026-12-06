@@ -256,12 +256,3 @@ html[data-ready] .rise {
     transition-duration: 0.01ms !important;
   }
 }
-
-/* The shop's osu! cursor is drawn on a canvas (CosmeticsEffects), so the
-   real pointer steps aside. Mouse users only: touch has no pointer to hide. */
-@media (pointer: fine) {
-  html[data-osu-cursor],
-  html[data-osu-cursor] * {
-    cursor: none !important;
-  }
-}

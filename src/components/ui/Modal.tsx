@@ -32,9 +32,13 @@ export default function Modal({
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // The backdrop pauses while this is set, leaving the whole frame budget
+    // to the game in the dialog.
+    document.documentElement.dataset.modal = "";
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      delete document.documentElement.dataset.modal;
     };
   }, [open, onClose]);
 

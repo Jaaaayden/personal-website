@@ -12,7 +12,7 @@ export default function Footer() {
           <a href={LINKS.email} className={styles.link}>
             {EMAIL}
           </a>
-          <span className="text-dim"> · built with two rubber ducks 🦆</span>
+          <span className="text-dim"> · built with two rubber ducks</span>
         </span>
       </div>
     </footer>

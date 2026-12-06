@@ -7,6 +7,13 @@ import {
 import GalleryTrack from "./GalleryTrack";
 import styles from "./tabs.module.css";
 
+/** Anchors the bio's hobby links jump to. */
+const SECTION_IDS: Record<GalleryTag, string> = {
+  food: "good-eats",
+  places: "cool-places",
+  achievements: "achievements",
+};
+
 const EMPTY_HINTS: Record<GalleryTag, string> = {
   food: "🍜",
   places: "🌊",
@@ -30,14 +37,14 @@ export default function GalleryGrid() {
         const items = ITEMS_BY_TAG[tag];
         if (tag !== "achievements") {
           return (
-            <div key={tag}>
+            <div key={tag} id={SECTION_IDS[tag]} className={styles.gallerySection}>
               <h3 className={styles.subheading}>{GALLERY_SECTIONS[tag]}</h3>
               <GalleryTrack items={items} emptyHint={EMPTY_HINTS[tag]} />
             </div>
           );
         }
         return (
-          <div key={tag}>
+          <div key={tag} id={SECTION_IDS[tag]} className={styles.gallerySection}>
             <h3 className={styles.subheading}>{GALLERY_SECTIONS[tag]}</h3>
             <div className={styles.galleryGrid}>
               {items.map((item) => {

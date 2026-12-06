@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { NowPlayingPayload } from "@/lib/spotify";
+import { timeAgo } from "@/lib/timeAgo";
 import SpotifyEmbed from "./SpotifyEmbed";
 
 const POLL_MS = 45_000;
@@ -13,6 +14,9 @@ const POLL_MS = 45_000;
  */
 export default function NowPlaying() {
   const [payload, setPayload] = useState<NowPlayingPayload | null>(null);
+  // Refreshed on every poll, so "last played · 5m ago" keeps counting even
+  // while the track (and so the payload object) stays the same.
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -24,14 +28,19 @@ export default function NowPlaying() {
         if (!res.ok) throw new Error(`status ${res.status}`);
         const data: NowPlayingPayload = await res.json();
         if (!cancelled) {
-          // Keep the previous object when nothing changed so the embed
-          // iframe never reloads mid-listen on a routine poll.
+          setNow(Date.now());
+          // Keep the previous object when nothing changed. (A new one with
+          // the same track doesn't reload the player either: its address
+          // only depends on the track.)
           setPayload((prev) => {
+            const playedAt = (p: NowPlayingPayload) =>
+              p.status === "recent" ? p.playedAt : undefined;
             if (
               prev?.status === data.status &&
               prev.status !== "off" &&
               data.status !== "off" &&
-              prev.track.id === data.track.id
+              prev.track.id === data.track.id &&
+              playedAt(prev) === playedAt(data)
             ) {
               return prev;
             }
@@ -39,7 +48,9 @@ export default function NowPlaying() {
           });
         }
       } catch {
-        if (!cancelled) setPayload({ status: "off" });
+        // One failed check keeps whatever is showing: dropping the player
+        // would stop a preview mid-song and rebuild it on the next poll.
+        if (!cancelled) setPayload((prev) => prev ?? { status: "off" });
       }
     };
 
@@ -68,12 +79,18 @@ export default function NowPlaying() {
 
   const { track } = payload;
   const playing = payload.status === "playing";
+  const ago =
+    payload.status === "recent" && payload.playedAt
+      ? timeAgo(payload.playedAt, now)
+      : "";
 
   return (
     <SpotifyEmbed
       trackId={track.id}
       title={`${track.title} — ${track.artist}`}
-      label={playing ? "listening to now" : "last played"}
+      label={
+        playing ? "listening to now" : ago ? `last played · ${ago}` : "last played"
+      }
     />
   );
 }

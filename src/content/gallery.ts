@@ -116,7 +116,7 @@ export const GALLERY: GalleryItem[] = [
   // los angeles
   {
     src: "/gallery/griffith.webp",
-    caption: "the view from griffith observatory",
+    caption: "griffith observatory",
     tag: "places",
   },
   // the bay

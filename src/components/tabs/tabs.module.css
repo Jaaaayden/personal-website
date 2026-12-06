@@ -337,6 +337,11 @@ a.projectCard:hover::after {
 }
 
 /* ---- photo gallery ---- */
+/* a jump from the bio stops with the heading clear of the sticky nav */
+.gallerySection {
+  scroll-margin-top: calc(var(--nav-h) + 1rem);
+}
+
 .galleryStack {
   display: flex;
   flex-direction: column;

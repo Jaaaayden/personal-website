@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trailStamps } from "../osuCursor";
+import { CURSOR_GLOW_RADIUS, cursorRule, trailStamps } from "../osuCursor";
 
 describe("trailStamps", () => {
   it("spaces stamps evenly along a move", () => {
@@ -38,5 +38,30 @@ describe("trailStamps", () => {
 
   it("ignores a move that goes nowhere", () => {
     expect(trailStamps({ x: 5, y: 5 }, { x: 5, y: 5 }, 3, 10)).toEqual([[], 3]);
+  });
+});
+
+describe("cursorRule", () => {
+  const rule = cursorRule("data:one", "data:two");
+
+  it("points the hotspot at the centre of the image", () => {
+    const spot = `${CURSOR_GLOW_RADIUS} ${CURSOR_GLOW_RADIUS}, auto !important`;
+    expect(rule).toContain(`url("data:one") ${spot}`);
+  });
+
+  it("offers the sharper image to dense screens, after a plain fallback", () => {
+    const plain = rule.indexOf('cursor: url("data:one")');
+    const set = rule.indexOf('image-set(url("data:one") 1x, url("data:two") 2x)');
+    expect(plain).toBeGreaterThan(-1);
+    expect(set).toBeGreaterThan(plain);
+  });
+
+  it("only applies to mouse users with the cursor equipped", () => {
+    expect(rule).toContain("@media (pointer: fine)");
+    expect(rule).toContain("html[data-osu-cursor]");
+  });
+
+  it("stays within the size browsers show at the window's edge", () => {
+    expect(CURSOR_GLOW_RADIUS * 2).toBeLessThanOrEqual(32);
   });
 });

@@ -7,7 +7,7 @@ export const HOME_ZONE = "America/Los_Angeles";
  */
 const GUESSES: Array<{ from: number; doing: string }> = [
   { from: 0, doing: "probably doomscrolling" },
-  { from: 3, doing: "probably asleep" },
+  { from: 3, doing: "(hopefully) asleep" },
   { from: 9, doing: "probably thinking about my next meal" },
   { from: 21, doing: "probably playing cards" },
 ];

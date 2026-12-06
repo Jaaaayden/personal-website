@@ -3,10 +3,12 @@ import {
   HIT_SECONDS,
   approachRadius,
   circleRadius,
+  fitFleet,
   hitCircle,
   kindFor,
   makeDrifter,
   nextCircle,
+  sized,
   stepDrifter,
 } from "../drifters";
 
@@ -35,12 +37,12 @@ describe("makeDrifter", () => {
     }
   });
 
-  it("keeps to cards and gems on the general pages", () => {
+  it("keeps to plain symbols on the general pages", () => {
     const kinds = Array.from({ length: 24 }, (_, i) =>
       makeDrifter(800, 600, i, seeded(3), "general").kind
     );
-    expect(new Set(kinds)).toEqual(new Set(["card", "gem"]));
-    expect(kinds.filter((k) => k === "card")).toHaveLength(18);
+    expect(new Set(kinds)).toEqual(new Set(["note", "gem", "pip", "spark"]));
+    expect(kinds.filter((k) => k === "note")).toHaveLength(6);
   });
 
   it("switches a drifter's kind with the page's mode", () => {
@@ -81,6 +83,23 @@ describe("makeDrifter", () => {
     const far = drifters.filter((d) => d.depth < 0.25).map((d) => d.fall);
     const near = drifters.filter((d) => d.depth > 0.75).map((d) => d.fall);
     expect(mean(near)).toBeGreaterThan(mean(far) + 8);
+  });
+});
+
+describe("sized", () => {
+  it("keeps the nearest drifter within about a third of the farthest", () => {
+    const near = makeDrifter(1000, 1000, 0, seeded(5));
+    const far = makeDrifter(1000, 1000, 0, seeded(5));
+    near.depth = 1;
+    far.depth = 0;
+    expect(sized(near, 20)).toBeGreaterThan(sized(far, 20));
+    expect(sized(near, 20) / sized(far, 20)).toBeLessThan(1.4);
+  });
+
+  it("gives the typical size in the middle distance", () => {
+    const d = makeDrifter(1000, 1000, 0, seeded(5));
+    d.depth = 0.5;
+    expect(sized(d, 20)).toBeCloseTo(20, 6);
   });
 });
 
@@ -203,5 +222,38 @@ describe("hit circles", () => {
     near.depth = 1;
     far.depth = 0;
     expect(circleRadius(near)).toBeGreaterThan(circleRadius(far));
+  });
+});
+
+describe("fitFleet", () => {
+  const make = (slot: number) => makeDrifter(1000, 1000, slot, seeded(slot + 1));
+  const slots = (fleet: ReturnType<typeof make>[]) =>
+    fleet.map((d) => d.slot).sort((a, b) => a - b);
+
+  it("fills an empty fleet with slots 0 to target-1", () => {
+    const fleet: ReturnType<typeof make>[] = [];
+    fitFleet(fleet, 5, make);
+    expect(slots(fleet)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("drops the highest slots when shrinking, however the fleet is sorted", () => {
+    const fleet: ReturnType<typeof make>[] = [];
+    fitFleet(fleet, 8, make);
+    fleet.sort((a, b) => a.depth - b.depth); // how the backdrop keeps it
+    const kept = fleet.filter((d) => d.slot < 5);
+    fitFleet(fleet, 5, make);
+    expect(slots(fleet)).toEqual([0, 1, 2, 3, 4]);
+    // The survivors are the same drifters, not new ones.
+    for (const d of kept) expect(fleet).toContain(d);
+  });
+
+  it("never duplicates a slot across a shrink and a grow", () => {
+    const fleet: ReturnType<typeof make>[] = [];
+    fitFleet(fleet, 17, make);
+    fleet.sort((a, b) => a.depth - b.depth);
+    fitFleet(fleet, 12, make);
+    fleet.sort((a, b) => a.depth - b.depth);
+    fitFleet(fleet, 17, make);
+    expect(slots(fleet)).toEqual(Array.from({ length: 17 }, (_, i) => i));
   });
 });

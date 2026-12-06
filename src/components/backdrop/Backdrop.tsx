@@ -9,6 +9,7 @@ import {
   HIT_SECONDS,
   circleRadius,
   drawDrifter,
+  fitFleet,
   hitCircle,
   kindFor,
   makeDrifter,
@@ -31,6 +32,12 @@ const DESKTOP_SCALE = 0.85;
 /** Below this viewport width, text spans the screen, so drifters shrink. */
 const PHONE_WIDTH = 640;
 const PHONE_SCALE = 0.62;
+/** Slow drifting shapes look the same at 30 frames a second, and drawing
+    half as often halves what the page costs to keep on screen. */
+const FRAME_MS = 1000 / 30;
+/** Most device pixels drawn per CSS pixel: the shapes are soft and faint, so
+    sharper than this only costs fill rate. */
+const MAX_PIXEL_RATIO = 1.5;
 /** A hit circle this close (px) to the bottom or a side of the screen bursts. */
 const EDGE_INSET = 6;
 /** Seconds the drifters take to fade out, and back in, when the set changes. */
@@ -64,15 +71,18 @@ function wrap(value: number, size: number): number {
 
 /**
  * The site's wallpaper: things drifting down behind the content, the way
- * leaves fall on charltonshih.com. Everywhere it's playing cards and point
- * gems; the hobbies tab adds osu! hit circles, grass blocks, eighth notes
- * and twin orbiting planets. Nearer drifters are bigger, brighter and
+ * leaves fall on charltonshih.com. Everywhere it's plain symbols: eighth
+ * notes, point gems, suit pips and sparks. The hobbies tab swaps in playing
+ * cards, osu! hit circles, grass blocks and twin orbiting planets, alongside
+ * the notes and gems. Nearer drifters are bigger, brighter and
  * faster, and slide further when the page scrolls. The cursor pushes nearby
  * ones aside. A hit circle bursts when its approach ring closes, or when it
  * reaches the bottom or a side of the screen.
  *
- * Sits at z-index -1, so cards and other filled surfaces cover it. With
- * prefers-reduced-motion it draws one still frame and never animates. Reads
+ * Sits at z-index -1, below the nav, so cards and other filled surfaces
+ * cover it. Redraws 30 times a second. With
+ * prefers-reduced-motion it draws one still frame and never animates, and it
+ * holds still while a dialog is open (<html data-modal>, set by Modal). Reads
  * the search params, so it needs a <Suspense> boundary around it.
  */
 export default function Backdrop() {
@@ -97,9 +107,16 @@ export default function Backdrop() {
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let palette = readPalette();
+    // The canvas's own size and distance from the top of the window, and the
+    // window size they were measured at.
     let width = 0;
     let height = 0;
+    let top = 0;
+    let windowWidth = 0;
+    let windowHeight = 0;
     let dpr = 1;
+    /** Read once per frame; reading it per drifter would be 24 layout checks. */
+    let scrollY = 0;
     const drifters: Drifter[] = [];
     let raf = 0;
     let last = 0;
@@ -110,7 +127,7 @@ export default function Backdrop() {
     let visible = 1;
 
     /** Parallax: near drifters travel further per pixel scrolled. */
-    const parallaxOf = (d: Drifter) => window.scrollY * (0.03 + 0.12 * d.depth);
+    const parallaxOf = (d: Drifter) => scrollY * (0.03 + 0.12 * d.depth);
     const showMode = (next: BackdropMode) => {
       shownMode = next;
       for (const d of drifters) d.kind = kindFor(d.slot, next);
@@ -124,6 +141,7 @@ export default function Backdrop() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      scrollY = window.scrollY;
       const scale = drawScale();
       const gutter = Math.max(0, (width - CONTENT_WIDTH) / 2);
       const spanX = width + MARGIN * 2;
@@ -139,13 +157,18 @@ export default function Backdrop() {
       }
     };
 
-    const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+    const pixelRatio = () =>
+      Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     const drawScale = () => (width < PHONE_WIDTH ? PHONE_SCALE : DESKTOP_SCALE);
 
     const resize = () => {
       dpr = pixelRatio();
-      width = window.innerWidth;
-      height = window.innerHeight;
+      windowWidth = window.innerWidth;
+      windowHeight = window.innerHeight;
+      const box = canvas.getBoundingClientRect();
+      width = box.width;
+      height = box.height;
+      top = box.top;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
 
@@ -153,18 +176,19 @@ export default function Backdrop() {
         MIN_DRIFTERS,
         Math.min(MAX_DRIFTERS, Math.round((width * height) / AREA_PER_DRIFTER))
       );
-      while (drifters.length < target) {
-        drifters.push(
-          makeDrifter(width, height, drifters.length, undefined, shownMode)
-        );
-      }
-      drifters.length = target;
+      fitFleet(drifters, target, (slot) =>
+        makeDrifter(width, height, slot, undefined, shownMode)
+      );
       // Far ones first, so near ones overlap them.
       drifters.sort((a, b) => a.depth - b.depth);
       draw();
     };
 
     const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      // Skip display frames until a 30th of a second has passed (the slack
+      // keeps every second frame of a 60Hz screen from just missing).
+      if (now - last < FRAME_MS - 4) return;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       time += dt;
@@ -172,8 +196,8 @@ export default function Backdrop() {
       // Zooming or moving to another screen can change the pixel ratio
       // without a resize event.
       if (
-        window.innerWidth !== width ||
-        window.innerHeight !== height ||
+        window.innerWidth !== windowWidth ||
+        window.innerHeight !== windowHeight ||
         pixelRatio() !== dpr
       ) {
         resize();
@@ -223,13 +247,15 @@ export default function Backdrop() {
         visible = Math.min(1, visible + dt / SWAP_SECONDS);
       }
       draw();
-      raf = requestAnimationFrame(tick);
     };
 
     const start = () => {
       cancelAnimationFrame(raf);
-      if (reducedMotion.matches || document.hidden) return;
-      last = performance.now();
+      // While a dialog is open the game in it gets the whole frame budget.
+      const dialogOpen = "modal" in document.documentElement.dataset;
+      if (reducedMotion.matches || document.hidden || dialogOpen) return;
+      // One frame back, so the first tick draws instead of being skipped.
+      last = performance.now() - FRAME_MS;
       raf = requestAnimationFrame(tick);
     };
 
@@ -237,12 +263,14 @@ export default function Backdrop() {
       if (e.pointerType === "touch") return;
       const now = performance.now();
       const elapsed = Math.max(now - pointer.at, 8) / 1000;
-      // Cap the speed so a fast flick can't fling cards off-screen.
+      // Cap the speed so a fast flick can't fling cards off-screen. The first
+      // move has nowhere to have come from, so it carries no speed.
       const cap = (v: number) => Math.max(-900, Math.min(900, v));
-      pointer.vx = cap((e.clientX - pointer.x) / elapsed);
-      pointer.vy = cap((e.clientY - pointer.y) / elapsed);
+      const first = pointer.at === 0;
+      pointer.vx = first ? 0 : cap((e.clientX - pointer.x) / elapsed);
+      pointer.vy = first ? 0 : cap((e.clientY - top - pointer.y) / elapsed);
       pointer.x = e.clientX;
-      pointer.y = e.clientY;
+      pointer.y = e.clientY - top; // into the canvas's own coordinates
       pointer.at = now;
     };
 
@@ -251,14 +279,16 @@ export default function Backdrop() {
       if (reducedMotion.matches) draw();
     };
 
-    // Theme toggle and shop accents both land as attributes on <html>.
+    // Theme toggle, shop accents and an open dialog all land as attributes
+    // on <html>.
     const themeWatcher = new MutationObserver(() => {
       palette = readPalette();
       draw();
+      start();
     });
     themeWatcher.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme", "data-accent"],
+      attributeFilter: ["data-theme", "data-accent", "data-modal"],
     });
 
     // With no animation running there is nothing to fade: swap on the spot.

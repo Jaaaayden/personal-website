@@ -4,7 +4,15 @@
  * can be unit-tested.
  */
 
-export type DrifterKind = "card" | "orbs" | "note" | "gem" | "circle" | "block";
+export type DrifterKind =
+  | "card"
+  | "orbs"
+  | "note"
+  | "gem"
+  | "circle"
+  | "block"
+  | "pip"
+  | "spark";
 export type Suit = "spade" | "heart" | "club" | "diamond";
 /** Which set of drifters a page gets: see `KIND_CYCLES`. */
 export type BackdropMode = "general" | "hobbies";
@@ -63,12 +71,13 @@ export interface Drifter {
 }
 
 /**
- * What falls where. Most pages get the plain set: playing cards and the
- * arcade's gems. The hobbies tab adds the things I do for fun: osu! hit
- * circles, grass blocks, music notes and the twin planets.
+ * What falls where. Most pages get plain symbols: music notes, the arcade's
+ * gems, bare suit pips and four-point sparks. The hobbies tab swaps in the
+ * things I do for fun: playing cards, osu! hit circles, grass blocks and the
+ * twin planets.
  */
 const KIND_CYCLES: Record<BackdropMode, DrifterKind[]> = {
-  general: ["card", "gem", "card", "card"],
+  general: ["note", "gem", "pip", "spark", "note", "pip", "gem", "spark"],
   hobbies: [
     "card", "circle", "note", "block", "card", "orbs",
     "card", "gem", "circle", "card", "block", "note",
@@ -140,9 +149,40 @@ export function makeDrifter(
   };
 }
 
+/**
+ * Bring the fleet to `target` drifters, in place. A drifter's slot decides
+ * its kind, so the fleet always holds exactly slots 0 to target-1: shrinking
+ * drops the highest slots (not whichever happen to sort last) and growing
+ * fills the missing ones, which keeps the mix of kinds right through any
+ * run of resizes.
+ */
+export function fitFleet(
+  drifters: Drifter[],
+  target: number,
+  make: (slot: number) => Drifter
+): void {
+  for (let i = drifters.length - 1; i >= 0; i--) {
+    if (drifters[i].slot >= target) drifters.splice(i, 1);
+  }
+  const taken = new Set(drifters.map((d) => d.slot));
+  for (let slot = 0; slot < target; slot++) {
+    if (!taken.has(slot)) drifters.push(make(slot));
+  }
+}
+
+/**
+ * A drifter's size: `typical` for one in the middle distance, 15% smaller
+ * for the farthest and 15% bigger for the nearest. Depth shows mostly in
+ * brightness and speed; a wide spread of sizes read as mismatched shapes
+ * rather than as distance.
+ */
+export function sized(d: Drifter, typical: number): number {
+  return typical * (0.85 + 0.3 * d.depth);
+}
+
 /** Radius of a hit circle before the backdrop's own scaling. */
 export function circleRadius(d: Drifter): number {
-  return 6 + 7 * d.depth;
+  return sized(d, 9);
 }
 
 /**
@@ -269,7 +309,7 @@ function drawCard(
   d: Drifter,
   palette: Palette
 ) {
-  const w = 14 + 22 * d.depth;
+  const w = sized(d, 24);
   const h = w * 1.4;
   const turn = Math.cos(d.flip);
   // Edge-on: too thin to draw anything sensible.
@@ -315,8 +355,8 @@ function drawOrbs(
   palette: Palette,
   time: number
 ) {
-  const orbit = 8 + 12 * d.depth;
-  const planet = 2.4 + 3 * d.depth;
+  const orbit = sized(d, 13.5);
+  const planet = sized(d, 3.7);
   const angle = time * (1.6 + d.swayRate) * Math.sign(d.baseSpin) + d.phase;
   const ox = Math.cos(angle) * orbit;
   const oy = Math.sin(angle) * orbit;
@@ -345,7 +385,7 @@ function drawNote(
   d: Drifter,
   palette: Palette
 ) {
-  const s = 13 + 16 * d.depth;
+  const s = sized(d, 20);
   // Notes rock gently instead of tumbling end over end.
   ctx.rotate(Math.sin(d.rot) * 0.35 - d.rot);
   ctx.fillStyle = palette.dim;
@@ -384,10 +424,39 @@ function drawNote(
 
 /** The ◆ the arcade pays out in. */
 function drawGem(ctx: CanvasRenderingContext2D, d: Drifter, palette: Palette) {
-  const s = 8 + 12 * d.depth;
+  const s = sized(d, 13);
   ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(d.flip)), 1);
   suitPath(ctx, "diamond", s);
   ctx.fillStyle = palette.accent;
+  ctx.fill();
+}
+
+/** A bare suit symbol: a heart, a spade or a club (the gem is the diamond). */
+function drawPip(ctx: CanvasRenderingContext2D, d: Drifter, palette: Palette) {
+  const suit: Suit = d.suit === "diamond" ? "spade" : d.suit;
+  suitPath(ctx, suit, sized(d, 13));
+  ctx.fillStyle = suit === "heart" ? palette.red : palette.dim;
+  ctx.fill();
+}
+
+/** A four-point spark that slowly twinkles. */
+function drawSpark(
+  ctx: CanvasRenderingContext2D,
+  d: Drifter,
+  palette: Palette,
+  time: number
+) {
+  const twinkle = 0.78 + 0.22 * Math.sin(time * (1.2 + d.swayRate) + d.phase);
+  const long = sized(d, 7.5) * twinkle;
+  const waist = long * 0.22;
+  ctx.beginPath();
+  ctx.moveTo(0, -long);
+  ctx.quadraticCurveTo(waist, -waist, long, 0);
+  ctx.quadraticCurveTo(waist, waist, 0, long);
+  ctx.quadraticCurveTo(-waist, waist, -long, 0);
+  ctx.quadraticCurveTo(-waist, -waist, 0, -long);
+  ctx.closePath();
+  ctx.fillStyle = palette.light ? palette.accent : palette.ink;
   ctx.fill();
 }
 
@@ -450,7 +519,7 @@ function drawCircle(
   ctx.lineWidth = Math.max(1, r * 0.15);
   ctx.strokeStyle = palette.light ? palette.paper : palette.ink;
   ctx.stroke();
-  if (r >= 9) {
+  if (r >= 8.5) {
     ctx.fillStyle = palette.light ? palette.paper : palette.ink;
     ctx.font = `700 ${Math.round(r * swell)}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
     ctx.textAlign = "center";
@@ -527,7 +596,7 @@ function grassBlockSprite(): HTMLCanvasElement {
 }
 
 function drawBlock(ctx: CanvasRenderingContext2D, d: Drifter) {
-  const half = 8 + 9 * d.depth;
+  const half = sized(d, 12);
   const img = grassBlockSprite();
   const scale = half / BLOCK_SPRITE_HALF;
   const w = img.width * scale;
@@ -558,6 +627,8 @@ export function drawDrifter(
     if (d.kind === "card") drawCard(ctx, d, palette);
     else if (d.kind === "note") drawNote(ctx, d, palette);
     else if (d.kind === "block") drawBlock(ctx, d);
+    else if (d.kind === "pip") drawPip(ctx, d, palette);
+    else if (d.kind === "spark") drawSpark(ctx, d, palette, time);
     else drawGem(ctx, d, palette);
   }
   ctx.restore();

@@ -45,15 +45,31 @@ import { chromium } from "file:///C:/Users/jayde/Documents/GitHub/personal-websi
 - Backdrop trails: `canvas.getContext("2d").reset()` on
   `canvas[class*="backdrop"]`, wait, and the painted share of the bitmap
   should stay under ~1%.
-- The backdrop has two sets: cards and gems everywhere, plus hit circles,
-  grass blocks, notes and planets on `/?tab=hobbies` only (it fades over
-  ~0.6s when the tab changes). Hit circles burst every few seconds, when
-  their ring closes or they touch the bottom or a side. Purple circle
-  pixels: `b > 1.3g && b > r && r > g`.
+- The backdrop has two sets: notes, gems, suit pips and sparks everywhere;
+  cards, hit circles, grass blocks and planets join on `/?tab=hobbies` only
+  (it fades over ~0.6s when the tab changes). It starts below the nav,
+  redraws at 30fps, and holds still while a dialog is open
+  (`<html data-modal>`): compare two `toDataURL()` reads 500ms apart.
+  Hit circles burst every few seconds. Purple circle pixels:
+  `b > 1.3g && b > r && r > g`.
+- Sound effects are Web Audio oscillators (`src/lib/sfx.ts`), so count them
+  by wrapping `AudioContext.prototype.createOscillator` in `addInitScript`.
+  The speaker button in a game's title bar saves `jl-sound` = `off`/`on`.
+- Tiến lên: the turn pill is `[class*="tlTurn"][role="status"]`; scope the
+  play button to `[role="dialog"]` (the arcade cards have "play" buttons
+  too). Who leads is random, so reopen the game until the felt says
+  "lead with".
+- "last played · 2h ago": mock `**/api/spotify/now-playing` with
+  `{status:"recent", track:{...}, playedAt:<ISO>}`.
 - The shop's osu cursor: seed localStorage `jl-portfolio-v1` with
-  `{state:{owned:["cursor-trail"],equipped:{cursorTrail:true,...}},version:3}`;
-  `<html data-osu-cursor>` is set on the first mouse move and it draws on
-  the z-index 200 canvas.
+  `{state:{owned:["cursor-trail"],equipped:{cursorTrail:true,...}},version:3}`.
+  It is a real cursor image (computed `cursor` starts `image-set(url("data:`),
+  so screenshots don't show it; only its trail is on the z-index 200 canvas.
+- Smoothness: headless Chromium can't tell. Use the debug Chrome over CDP,
+  and to make problems show, emulate `deviceScaleFactor: 3` and sample rAF
+  gaps. No `backdrop-filter` may sit over anything that redraws every frame.
+- Tiến lên cards select on mouse press (`mouse.down()`), on click for touch
+  and keyboard.
 - Game cards: `div.card:has(h3:text-is("<title>"))`, titles are lowercase
   ("tiến lên", "connect four", "pong"). Click their `play` button; games open
   in a modal (Escape closes).

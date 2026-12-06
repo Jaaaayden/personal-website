@@ -10,12 +10,24 @@ import {
   RANK_LABELS,
   SUIT_SYMBOLS,
   type Card,
+  type ComboType,
   type TienLenState,
 } from "@/games/tienlen/types";
+import { playSfx } from "@/lib/sfx";
 import { useGameStore } from "@/store/gameStore";
 import RoboJayden from "./RoboJayden";
 import TienLenRules from "./TienLenRules";
 import styles from "./games.module.css";
+
+/** What the play button calls each combo: "play pair", "play run". */
+const COMBO_NAMES: Record<ComboType, string> = {
+  single: "single",
+  pair: "pair",
+  triple: "triple",
+  quad: "four of a kind",
+  straight: "run",
+  doubleRun: "double run",
+};
 
 function cardLabel(id: number): string {
   const card = cardFromId(id);
@@ -34,12 +46,41 @@ function PlayingCard({
   small?: boolean;
 }) {
   const red = card.suit >= 2;
+  // A mouse picks the card up on press rather than on release: waiting for
+  // the button to come back up adds a tenth of a second that reads as lag.
+  // The click that follows is then skipped. Touch and the keyboard still
+  // act on click, so swiping the hand on a phone doesn't select cards.
+  const pressed = useRef(false);
   return (
     <button
       className={`${styles.playingCard} ${small ? styles.cardSmall : ""} ${
         selected ? styles.cardSelected : ""
       } ${red ? styles.cardRed : ""}`}
-      onClick={onClick}
+      onPointerDown={(e) => {
+        if (!onClick || e.pointerType !== "mouse" || e.button !== 0) return;
+        pressed.current = true;
+        onClick();
+        // The card lifts away as it's picked, so the release can land on
+        // something else and no click reaches this card to clear the flag.
+        // Clear it just after the release instead (a click, if there is
+        // one, runs before the timer).
+        const done = new AbortController();
+        const release = () => {
+          done.abort();
+          setTimeout(() => {
+            pressed.current = false;
+          }, 0);
+        };
+        window.addEventListener("pointerup", release, { signal: done.signal });
+        window.addEventListener("pointercancel", release, {
+          signal: done.signal,
+        });
+      }}
+      onClick={(e) => {
+        const handled = pressed.current && e.detail > 0;
+        pressed.current = false;
+        if (!handled) onClick?.();
+      }}
       disabled={!onClick}
       tabIndex={onClick ? 0 : -1}
     >
@@ -67,7 +108,9 @@ export default function TienLenBoard() {
   useEffect(() => {
     if (roundDone || game.currentSeat !== 1) return;
     const timer = setTimeout(() => {
-      setGame(applyMove(game, chooseBotMove(game, 1)));
+      const move = chooseBotMove(game, 1);
+      playSfx(move.kind === "play" ? "play" : "pass");
+      setGame(applyMove(game, move));
     }, 450);
     return () => clearTimeout(timer);
   }, [game, roundDone]);
@@ -80,6 +123,7 @@ export default function TienLenBoard() {
     const botCardsLeft =
       game.finished[0] === 0 ? game.hands[1].length : undefined;
     setAwarded(raw > 0 ? earn("tienlen", raw, botCardsLeft) : 0);
+    playSfx(game.finished[0] === 0 ? "win" : "lose", 0.25);
   }, [roundDone, game, earn]);
 
   const selectedCards = useMemo(
@@ -103,6 +147,7 @@ export default function TienLenBoard() {
 
   const toggleCard = (id: number) => {
     if (!isHumanTurn) return;
+    playSfx(selected.has(id) ? "deselect" : "select");
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -113,12 +158,14 @@ export default function TienLenBoard() {
 
   const play = () => {
     if (!canPlay || !selectedCombo) return;
+    playSfx("play");
     setGame(applyMove(game, { kind: "play", combo: selectedCombo }));
     setSelected(new Set());
   };
 
   const pass = () => {
     if (!isHumanTurn || game.topCombo === null) return;
+    playSfx("pass");
     setGame(applyMove(game, { kind: "pass" }));
     setSelected(new Set());
   };
@@ -135,6 +182,16 @@ export default function TienLenBoard() {
   const hand = game.hands[0];
   const handMid = (hand.length - 1) / 2;
   const fanStep = Math.min(4.5, 55 / Math.max(hand.length, 1));
+  const mustLead = game.firstMoveOfGame && game.topCombo === null;
+  // Only says something when the picked cards can't be played, and why.
+  const problem =
+    !isHumanTurn || selectedCards.length === 0 || canPlay
+      ? ""
+      : !selectedCombo
+        ? "not a combo"
+        : mustLead
+          ? `needs the ${cardLabel(game.mustIncludeCardId)}`
+          : "doesn't beat the table";
 
   // The board stays mounted behind the rules view, so the game (and the
   // bot's pending move) picks up exactly where it left off.
@@ -148,6 +205,34 @@ export default function TienLenBoard() {
 
   return (
     <div className={styles.gameWrap}>
+      {/* whose turn it is, and the rules */}
+      <div className={styles.tlTopRow}>
+        {roundDone ? (
+          <span />
+        ) : (
+          <span
+            // Re-mounting on each change of turn replays the pop-in.
+            key={isHumanTurn ? "you" : "bot"}
+            className={`${styles.tlTurn} ${isHumanTurn ? styles.tlTurnYou : ""}`}
+            role="status"
+          >
+            <span className={styles.tlTurnDot} aria-hidden />
+            {isHumanTurn ? "your turn" : "robo-jayden is thinking"}
+            {isHumanTurn && (
+              <span className={styles.tlTurnSub}>
+                {game.topCombo ? "beat it or pass" : "you lead"}
+              </span>
+            )}
+          </span>
+        )}
+        <button
+          className={`btn ${styles.tlHelpBtn}`}
+          onClick={() => setShowRules(true)}
+        >
+          how to play
+        </button>
+      </div>
+
       <div className={styles.tlScene}>
         {/* the dealer across the table */}
         <div className={styles.tlDealer}>
@@ -172,7 +257,6 @@ export default function TienLenBoard() {
           <span className={`${styles.tlDealerName} mono`}>
             robo-jayden · {botCards} cards
             {game.passed[1] && !roundDone ? " · passed" : ""}
-            {botTurn ? " · thinking…" : ""}
           </span>
         </div>
 
@@ -185,6 +269,19 @@ export default function TienLenBoard() {
                   ? `you win! +${awarded} ◆`
                   : "robo-jayden wins — no points this time"}
               </p>
+              {/* the play that ended it, so the last move isn't a mystery */}
+              {game.lastPlay && (
+                <div className={styles.tlLastPlay}>
+                  <span className={styles.tlPlayedBy}>
+                    {humanWon ? "you went out with" : "robo-jayden went out with"}
+                  </span>
+                  <div className={styles.tlPile}>
+                    {game.lastPlay.combo.cards.map((card) => (
+                      <PlayingCard key={card.id} card={card} small />
+                    ))}
+                  </div>
+                </div>
+              )}
               <button className="btn btn-accent" onClick={reset}>
                 deal again
               </button>
@@ -203,16 +300,14 @@ export default function TienLenBoard() {
           ) : (
             <span className={styles.tlFeltHint}>
               {isHumanTurn
-                ? game.firstMoveOfGame
-                  ? `you lead — must include the ${cardLabel(
-                      game.mustIncludeCardId
-                    )}`
-                  : "table is clear — lead anything"
-                : "waiting for the lead…"}
+                ? mustLead
+                  ? `lead with the ${cardLabel(game.mustIncludeCardId)}`
+                  : "table's clear"
+                : "robo-jayden leads…"}
             </span>
           )}
           <span className={`${styles.tlFeltText} mono`} aria-hidden>
-            · TIẾN LÊN — FIRST OUT PAYS 60◆ PLUS 3◆ A CARD ·
+            · FIRST OUT PAYS 60◆ + 3◆ PER CARD LEFT ·
           </span>
         </div>
 
@@ -253,41 +348,20 @@ export default function TienLenBoard() {
           >
             pass
           </button>
-          <span className={`${styles.tlStatusText} text-dim`}>
-            {isHumanTurn
-              ? selectedCards.length === 0
-                ? "your turn — select cards"
-                : selectedCombo
-                  ? canPlay
-                    ? `${selectedCombo.type} ready`
-                    : game.topCombo === null && game.firstMoveOfGame
-                      ? `must include the ${cardLabel(game.mustIncludeCardId)}`
-                      : "doesn't beat the table"
-                  : "not a valid combo"
-              : "robo-jayden is thinking…"}
+          <span className={`${styles.tlStatusText} text-dim`} role="status">
+            {problem}
           </span>
           <button
             className="btn btn-accent"
             onClick={play}
             disabled={!canPlay}
           >
-            play
+            {canPlay && selectedCombo
+              ? `play ${COMBO_NAMES[selectedCombo.type]}`
+              : "play"}
           </button>
         </div>
       )}
-
-      <div className={styles.hintRow}>
-        <p className={`${styles.gameHint} text-dim`}>
-          tiến lên (thirteen), heads-up · singles, pairs, triples, runs · 2s
-          are highest · bombs chop 2s · empty your hand first to win
-        </p>
-        <button
-          className={`btn ${styles.tlHelpBtn}`}
-          onClick={() => setShowRules(true)}
-        >
-          how to play
-        </button>
-      </div>
     </div>
   );
 }

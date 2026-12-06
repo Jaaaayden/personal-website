@@ -248,17 +248,80 @@
 }
 
 /* Smaller bold aside, e.g. the "reach out" call-to-action line. */
-.heroAbout p.bioNote {
-  font-size: 0.88rem;
-  font-weight: 600;
+/* The hobbies in the bio: quietly coloured words that jump to their part of
+   the site. Flat colours, a touch muted, so they don't outshine the text. */
+.bioHobby {
+  font-weight: 500;
 }
 
-/* ALWAYS. */
-.bioAlways {
+/* the green of a chess board */
+.bioGames {
+  color: #8fb268;
+}
+
+/* off the grill */
+.bioGrill {
+  color: #c1946a;
+}
+
+.bioSushi {
+  color: #f59a85; /* salmon */
+}
+
+.bioBeach {
+  color: #7fc3e6;
+}
+
+/* deeper shades so they hold up on the cream page */
+:global(html[data-theme="light"]) .bioGames {
+  color: #5b7d3a;
+}
+
+:global(html[data-theme="light"]) .bioGrill {
+  color: #8a5a33;
+}
+
+:global(html[data-theme="light"]) .bioSushi {
+  color: #cf5a45;
+}
+
+:global(html[data-theme="light"]) .bioBeach {
+  color: #1c7a99;
+}
+
+.heroAbout p.bioNote {
+  font-size: 0.95rem;
+}
+
+/* The envelope that ends "…so reach out! :D". */
+.bioMail {
+  display: inline-flex;
+  vertical-align: -0.22em;
+  margin-left: 0.45rem;
+  padding: 0.12rem;
+  border-radius: 5px;
   color: var(--accent);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  transition:
+    color 0.15s,
+    transform 0.15s;
+}
+
+.bioMail:hover {
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+
+/* "always": a highlighter swipe under the word, not capitals. */
+.bioAlways {
+  padding: 0 0.12em;
+  background: linear-gradient(
+    transparent 58%,
+    color-mix(in srgb, var(--accent) 38%, transparent) 58%
+  );
+  color: var(--text);
+  font-style: italic;
+  font-weight: 700;
 }
 
 .fold {
