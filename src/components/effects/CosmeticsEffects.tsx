@@ -159,13 +159,20 @@ export default function CosmeticsEffects() {
     // not pointer events, because the browser stops sending pointer moves
     // as soon as a drag turns into a scroll.
     /** Where the finger is or last was; `life` runs down once it lifts. */
-    let finger: (Point & { down: boolean; life: number }) | null = null;
+    let finger: (Point & { id: number; down: boolean; life: number }) | null =
+      null;
     let fingerCarried = 0;
     const onTouch = (e: TouchEvent) => {
-      const touch = e.touches[0];
-      if (!osuCursorRef.current || !touch) return;
+      if (!osuCursorRef.current) return;
+      // Stay with the finger already being followed. With two fingers down
+      // (a pinch), following "the first touch" would jump to the other
+      // finger when the first lifted and streak a trail between them.
+      const held = finger?.down ? finger.id : null;
+      const same = Array.from(e.touches).find((t) => t.identifier === held);
+      const touch = same ?? e.touches[0];
+      if (!touch) return;
       const next = { x: touch.clientX, y: touch.clientY };
-      if (finger?.down && !reducedMotion.matches) {
+      if (finger && same && !reducedMotion.matches) {
         const [laid, rest] = trailStamps(finger, next, fingerCarried);
         fingerCarried = rest;
         for (const point of laid) stamps.push({ ...point, life: TRAIL_LIFE });
@@ -173,12 +180,18 @@ export default function CosmeticsEffects() {
           stamps.splice(0, stamps.length - MAX_STAMPS);
         }
       } else {
+        // A new finger: nothing to join it to.
         fingerCarried = 0;
       }
-      finger = { ...next, down: true, life: FINGER_FADE };
+      finger = { ...next, id: touch.identifier, down: true, life: FINGER_FADE };
     };
     const onTouchEnd = (e: TouchEvent) => {
-      if (finger && e.touches.length === 0) finger.down = false;
+      if (!finger) return;
+      const id = finger.id;
+      // Another finger may still be down; the next move picks it up fresh.
+      if (!Array.from(e.touches).some((t) => t.identifier === id)) {
+        finger.down = false;
+      }
     };
     const quiet = { passive: true } as const;
     window.addEventListener("touchstart", onTouch, quiet);
