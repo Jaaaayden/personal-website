@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useGameStore } from "@/store/gameStore";
 import {
+  CURSOR_GLOW_RADIUS,
   TRAIL_GLOW_RADIUS,
   TRAIL_LIFE,
   type Point,
@@ -37,6 +38,8 @@ interface Stamp extends Point {
 }
 
 const RING_LIFE = 0.42; // seconds
+/** Seconds the osu! cursor lingers, fading, after a finger lifts. */
+const FINGER_FADE = 0.45;
 const MAX_STAMPS = 160;
 
 const CONFETTI_COLORS = ["#7aa2f7", "#f7768e", "#73daca", "#e0af68", "#f2c94c"];
@@ -52,7 +55,9 @@ function accentColor(): string {
 /**
  * Applies the purchased accent theme to <html data-accent> and runs a single
  * overlay canvas for the click rings, the osu! cursor's trail and the win
- * confetti. The osu! cursor itself is a real cursor image (see osuCursor.ts).
+ * confetti. With a mouse the osu! cursor itself is a real cursor image (see
+ * osuCursor.ts); a touch screen has no pointer to restyle, so there the
+ * cursor is drawn here, under the finger, and fades once the finger lifts.
  * The canvas is only redrawn while one of those is on screen.
  */
 export default function CosmeticsEffects() {
@@ -95,6 +100,7 @@ export default function CosmeticsEffects() {
     if (!ctx) return;
 
     let trailImg: HTMLCanvasElement | null = null;
+    let cursorImg: HTMLCanvasElement | null = null;
     let ratio = 1;
     // Past 2x the extra pixels only cost fill rate on a full-screen layer.
     const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -109,8 +115,9 @@ export default function CosmeticsEffects() {
       boxHeight = canvas.clientHeight;
       canvas.width = Math.round(boxWidth * ratio);
       canvas.height = Math.round(boxHeight * ratio);
-      // Redrawn at the new pixel ratio the next time it's needed.
+      // Redrawn at the new pixel ratio the next time they're needed.
       trailImg = null;
+      cursorImg = null;
     };
     resize();
     window.addEventListener("resize", resize);
@@ -147,6 +154,50 @@ export default function CosmeticsEffects() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerover", onOver);
+
+    // Touch screens: the cursor rides under the finger. Touch events and
+    // not pointer events, because the browser stops sending pointer moves
+    // as soon as a drag turns into a scroll.
+    /** Where the finger is or last was; `life` runs down once it lifts. */
+    let finger: (Point & { id: number; down: boolean; life: number }) | null =
+      null;
+    let fingerCarried = 0;
+    const onTouch = (e: TouchEvent) => {
+      if (!osuCursorRef.current) return;
+      // Stay with the finger already being followed. With two fingers down
+      // (a pinch), following "the first touch" would jump to the other
+      // finger when the first lifted and streak a trail between them.
+      const held = finger?.down ? finger.id : null;
+      const same = Array.from(e.touches).find((t) => t.identifier === held);
+      const touch = same ?? e.touches[0];
+      if (!touch) return;
+      const next = { x: touch.clientX, y: touch.clientY };
+      if (finger && same && !reducedMotion.matches) {
+        const [laid, rest] = trailStamps(finger, next, fingerCarried);
+        fingerCarried = rest;
+        for (const point of laid) stamps.push({ ...point, life: TRAIL_LIFE });
+        if (stamps.length > MAX_STAMPS) {
+          stamps.splice(0, stamps.length - MAX_STAMPS);
+        }
+      } else {
+        // A new finger: nothing to join it to.
+        fingerCarried = 0;
+      }
+      finger = { ...next, id: touch.identifier, down: true, life: FINGER_FADE };
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!finger) return;
+      const id = finger.id;
+      // Another finger may still be down; the next move picks it up fresh.
+      if (!Array.from(e.touches).some((t) => t.identifier === id)) {
+        finger.down = false;
+      }
+    };
+    const quiet = { passive: true } as const;
+    window.addEventListener("touchstart", onTouch, quiet);
+    window.addEventListener("touchmove", onTouch, quiet);
+    window.addEventListener("touchend", onTouchEnd, quiet);
+    window.addEventListener("touchcancel", onTouchEnd, quiet);
     document.documentElement.addEventListener("pointerleave", onLeave);
 
     const ring = (e: MouseEvent) => {
@@ -182,7 +233,8 @@ export default function CosmeticsEffects() {
       const busy =
         stamps.length > 0 ||
         particles.length > 0 ||
-        ringsRef.current.length > 0;
+        ringsRef.current.length > 0 ||
+        finger !== null;
       // Nothing to draw and nothing left over from the last frame: leave the
       // canvas alone, so an idle page isn't repainting a full-screen layer.
       if (!busy && !painted) return;
@@ -216,6 +268,24 @@ export default function CosmeticsEffects() {
             trailImg,
             stamp.x - TRAIL_GLOW_RADIUS,
             stamp.y - TRAIL_GLOW_RADIUS,
+            size,
+            size,
+          );
+        }
+      }
+
+      if (finger) {
+        if (!finger.down) finger.life -= dt;
+        if (finger.life <= 0 || !osuCursorRef.current) {
+          finger = null;
+        } else {
+          cursorImg ??= cursorSprite(ratio);
+          const size = CURSOR_GLOW_RADIUS * 2;
+          ctx.globalAlpha = finger.life / FINGER_FADE;
+          ctx.drawImage(
+            cursorImg,
+            finger.x - CURSOR_GLOW_RADIUS,
+            finger.y - CURSOR_GLOW_RADIUS,
             size,
             size,
           );
@@ -265,6 +335,10 @@ export default function CosmeticsEffects() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerover", onOver);
+      window.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("click", onClick);

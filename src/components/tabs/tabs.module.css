@@ -506,8 +506,25 @@ a.trackItem:hover .trackTile {
 
 /* Each frame also fades itself in, for cards that arrive after the reveal
    (the live now-playing cell). */
+/* Spotify draws its 152px player only when the frame passes an
+   "at least 152px tall" media query; otherwise it falls back to an 80px
+   strip and leaves the rest of the frame blank. The first screen is zoomed
+   out on short windows (--fold-zoom: an iPad on its side, a laptop). In a
+   zoomed-out frame Safari's engine tests the shrunken on-screen height and
+   lays the player out narrower than the frame, and Chrome's can lose a px to
+   rounding. So the players are taken back out of the zoom, and the frame is
+   a few px taller than the player with the spare cut off here. */
+.embedClip {
+  zoom: calc(1 / var(--fold-zoom, 1));
+  height: 152px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
 .embedFrame {
   display: block;
+  width: 100%;
+  height: 156px;
   border: 0;
   border-radius: 12px;
   opacity: 0;

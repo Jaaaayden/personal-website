@@ -40,3 +40,12 @@
     );
   }
 }
+
+/* On phones the desk stands in the page above this line (desk.module.css)
+   and brings its own gap, so the footer goes after it and drops its own. */
+@media (max-width: 768px) {
+  .footer {
+    order: 2;
+    margin-top: 0;
+  }
+}

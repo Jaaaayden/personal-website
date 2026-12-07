@@ -96,6 +96,20 @@ import { chromium } from "file:///C:/Users/jayde/Documents/GitHub/personal-websi
   `--enable-features=WebContentsForceDark --blink-settings=forceDarkModeEnabled=true`.
 - A theme change turns transitions off for one tick (`applyTheme`), so
   nothing fades; read colours ~300ms after a toggle.
+- Spotify players: the 152px layout needs the frame to pass a
+  `min-height: 152px` media query, else an 80px strip with blank below. To
+  measure, find the tallest element with a background inside each
+  `open.spotify.com/embed` frame (`page.frames()`). The first screen's
+  `zoom` (windows under 860px tall, e.g. `devices["iPad Pro 11 landscape"]`
+  in WebKit) is what broke it; `.embedClip` undoes the zoom.
+- In `npm run dev` the song frames load before the page hydrates, so three
+  of them never fade in. Check songs on `npm run build` + `npm run start`.
+- Phones (768px and under): the desk ducks stand above the footer line.
+  The osu! cursor is drawn under the finger: send real touches with CDP
+  `Input.dispatchTouchEvent` and count yellow pixels on the z-index 200
+  canvas.
+- Sound needs the real device: an iPhone with its ringer on silent plays no
+  Web Audio. `src/lib/__tests__/sfx.test.ts` fakes the engine instead.
 - The secret page counts 3 new visitor IDs per IP per hour; a sweep that
   opens it in many fresh contexts will see 429s from `/api/secret-visitors`.
 

@@ -46,8 +46,18 @@
   font-size: 0.85rem;
 }
 
+/* Phones and small tablets: there is no room beside the footer, so the desk
+   stands in the page, just above the footer's line (the footer moves itself
+   after it, see footer.module.css), and a little smaller. */
 @media (max-width: 768px) {
   .scene {
-    display: none;
+    position: static;
+    order: 1;
+    align-self: flex-start;
+    margin-top: 1.5rem;
+  }
+  .svg {
+    width: 184px;
+    height: 125px;
   }
 }
