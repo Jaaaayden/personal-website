@@ -17,7 +17,7 @@
   grid-column: 1;
 }
 
-/* ---- portrait as a playing card ---- */
+/* ---- portrait, framed like a playing card ---- */
 .hero > .heroCard {
   grid-column: 2;
   grid-row: 1 / span 4;
@@ -61,7 +61,8 @@
   object-fit: cover;
 }
 
-/* Corner index, like a real card's: top left, and upside down bottom right. */
+/* Corner index (hobbies tab only), like a real card's: top left, and upside
+   down bottom right. */
 .heroCardIndex {
   position: absolute;
   top: 0;

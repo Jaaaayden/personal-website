@@ -5,6 +5,7 @@ import GamesSection from "@/components/games/GamesSection";
 import FrontPageOnly from "@/components/home/FrontPageOnly";
 import HeroBio from "@/components/home/HeroBio";
 import HeroStatus from "@/components/home/HeroStatus";
+import HobbiesOnly from "@/components/home/HobbiesOnly";
 import styles from "./page.module.css";
 
 /** ♥ and ♠ with the text-style selector, so phones don't draw emoji. */
@@ -27,8 +28,9 @@ export default function Home() {
           <Suspense fallback={null}>
             <HeroBio />
           </Suspense>
-          {/* Seven-deuce offsuit, the worst hand in hold'em: a 7 in one
-              corner, a 2 of another suit in the other. */}
+          {/* A framed portrait. On the hobbies tab it becomes seven-deuce
+              offsuit, the worst hand in hold'em: a 7 in one corner, a 2 of
+              another suit in the other. */}
           <figure
             className={`${styles.heroCard} rise`}
             style={{ "--rise": 2 } as React.CSSProperties}
@@ -43,15 +45,19 @@ export default function Home() {
                 className={styles.heroCardPhoto}
               />
             </span>
-            <span className={`${styles.heroCardIndex} mono`} aria-hidden>
-              7<span className={styles.heroCardRed}>{HEART}</span>
-            </span>
-            <span
-              className={`${styles.heroCardIndex} ${styles.heroCardIndexFlip} mono`}
-              aria-hidden
-            >
-              2<span>{SPADE}</span>
-            </span>
+            <Suspense fallback={null}>
+              <HobbiesOnly>
+                <span className={`${styles.heroCardIndex} mono`} aria-hidden>
+                  7<span className={styles.heroCardRed}>{HEART}</span>
+                </span>
+                <span
+                  className={`${styles.heroCardIndex} ${styles.heroCardIndexFlip} mono`}
+                  aria-hidden
+                >
+                  2<span>{SPADE}</span>
+                </span>
+              </HobbiesOnly>
+            </Suspense>
           </figure>
         </section>
 
