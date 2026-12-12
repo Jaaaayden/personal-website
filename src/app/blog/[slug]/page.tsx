@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatDate, getAllPosts, getPost } from "@/lib/blog/posts";
+import { formatDate, tagHref } from "@/lib/blog/compose";
+import { getAllPosts, getPost } from "@/lib/blog/posts";
 import styles from "../blog.module.css";
 
 // Every post is prerendered at build time; unknown slugs 404.
@@ -39,6 +40,20 @@ export default async function BlogPost(props: PageProps<"/blog/[slug]">) {
           <time dateTime={post.date} className={`${styles.date} mono`}>
             {formatDate(post.date)}
           </time>
+          {post.tags.length > 0 && (
+            <div className={`${styles.chips} mono`}>
+              {post.tags.map((tag) => (
+                <Link key={tag} href={tagHref(tag)} className={styles.chip}>
+                  {tag}
+                </Link>
+              ))}
+            </div>
+          )}
+          {process.env.NODE_ENV === "development" && (
+            <Link href={`/write?post=${slug}`} className={`${styles.date} mono`}>
+              edit
+            </Link>
+          )}
         </header>
         {/* html comes from renderMarkdown, which escapes all post text */}
         <div

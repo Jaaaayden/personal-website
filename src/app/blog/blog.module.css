@@ -26,6 +26,52 @@
   white-space: nowrap;
 }
 
+/* ---- tags: filters on the index, links on a post ---- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.header + .chips {
+  margin-bottom: 1.25rem;
+}
+
+.chip {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.chip:hover {
+  color: var(--text);
+  border-color: var(--text-dim);
+  text-decoration: none;
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chipActive,
+.chipActive:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.chipCount {
+  opacity: 0.6;
+}
+
 /* ---- index ---- */
 .list {
   list-style: none;
@@ -76,13 +122,17 @@
   color: var(--accent);
 }
 
+.itemTags {
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  white-space: pre-wrap;
+}
+
 .itemPreview {
   color: var(--text-dim);
   font-size: 0.875rem;
   line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 @media (max-width: 540px) {
@@ -177,6 +227,27 @@
   color: var(--text-dim);
 }
 
+/* a note added after the post was written: > [!update 12/11/26] … */
+.prose aside {
+  margin: 1.5rem 0;
+  padding: 0.8rem 1.1rem 0.9rem;
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius);
+}
+
+.prose aside > small {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--accent);
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.72rem;
+}
+
+.prose aside > :last-child {
+  margin-bottom: 0;
+}
+
 .prose blockquote {
   padding: 0.1rem 0 0.1rem 1rem;
   border-left: 2px solid var(--accent);
@@ -211,6 +282,134 @@
   border: 0;
   font-size: 0.82rem;
   color: var(--text);
+}
+
+/* photos: --size and --columns come from the post (markdown.ts) */
+.prose figure {
+  width: var(--size, auto);
+  margin: 1.75rem auto;
+  text-align: center;
+}
+
+.prose figure a {
+  display: block;
+  cursor: zoom-in;
+}
+
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.prose iframe {
+  display: block;
+  width: 100%;
+  margin: 0 auto;
+  background: #000;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* a video's picture in the editor's preview */
+.prose a[data-video] {
+  position: relative;
+  cursor: pointer;
+}
+
+.prose a[data-video] img {
+  width: 100%;
+  object-fit: cover;
+}
+
+.prose a[data-video]::after {
+  content: "▶";
+  position: absolute;
+  inset: 0;
+  width: 3.4rem;
+  height: 2.4rem;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 0.6rem;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 1rem;
+}
+
+.prose [data-above] {
+  margin: 0 0 0.5rem;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.prose figcaption {
+  margin-top: 0.5rem;
+  color: var(--text-dim);
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.75rem;
+}
+
+/* Side by side. The rows are shared, so the photos line up even when one's
+   text wraps and the other's doesn't. */
+.prose [data-row] {
+  display: grid;
+  grid-template-columns: var(--columns);
+  grid-template-rows: auto auto auto;
+  column-gap: 0.9rem;
+  width: var(--size, auto);
+  margin: 1.75rem auto;
+}
+
+.prose [data-row] figure {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  width: auto;
+  margin: 0;
+}
+
+.prose [data-row] [data-above] {
+  grid-row: 1;
+  align-self: end;
+}
+
+.prose [data-row] :is(a, iframe) {
+  grid-row: 2;
+}
+
+.prose [data-row] img {
+  width: 100%;
+}
+
+.prose [data-row] figcaption {
+  grid-row: 3;
+}
+
+/* Phones: rows stack, and scaled-down photos stay big enough to read. */
+@media (max-width: 540px) {
+  .prose figure {
+    width: max(var(--size, 100%), 70%);
+  }
+
+  .prose [data-row] {
+    display: block;
+    width: auto;
+  }
+
+  .prose [data-row] figure {
+    display: block;
+    width: auto;
+  }
+
+  .prose [data-row] figure + figure {
+    margin-top: 1.25rem;
+  }
 }
 
 .prose hr {

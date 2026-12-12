@@ -42,6 +42,15 @@ import { chromium } from "file:///C:/Users/jayde/Documents/GitHub/personal-websi
   transform from one rAF loop: read the track's `transform` matrix, not
   `scrollLeft`. They glide for ~1.4s after a drag; a Playwright
   `mouse.move` with no `steps` reads as a very fast fling.
+- Touch on the tracks has its own physics (`touchRelease`): send CDP
+  `Input.dispatchTouchEvent` with explicit `timestamp`s, or late calls make
+  the flick speed random. ~400px/s steps one photo, 2400px/s+ reaches the end.
+- The blog editor (`/write`, `/api/posts`) exists under `npm run dev` only and
+  writes real files to `src/content/blog` and `public/blog-photos`; delete
+  what a test run saves.
+- Embeds (Spotify, YouTube) also need their host in the Caddyfile's
+  `frame-src`; `npm run dev`/`start` don't send that header, so they can't
+  show it missing.
 - Every project card's hover picture is portalled to `<body>`
   (`[class*="previewFloat"]`, `data-shown` while visible). With
   `hasTouch`/`isMobile` it renders inside the card instead.
@@ -88,7 +97,7 @@ import { chromium } from "file:///C:/Users/jayde/Documents/GitHub/personal-websi
   The theme is `data-theme` on `<html>` (absent = dark) and follows
   `localStorage` across tabs: two pages in one context stay in step, and a
   removed attribute is put back. The page colour is on `<html>`, the glows
-  on `body::before`. The blog has no posts yet ("coming soon.").
+  on `body::before`.
 - iPhone browsers all run Safari's engine. Playwright's WebKit is installed
   (`webkit.launch()`, `devices["iPhone 14"]`, `tap()` not `click()`); it is
   the closest available, but a clean run there does not prove real iOS.

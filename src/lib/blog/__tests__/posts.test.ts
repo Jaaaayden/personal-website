@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { formatDate } from "../compose";
 import {
-  formatDate,
   getAllPosts,
   getPost,
   parsePost,
@@ -21,6 +21,7 @@ describe("parsePost", () => {
       title: "first",
       date: "2026-01-02",
       preview: "hello there",
+      tags: [],
       html: "<p>hello <strong>there</strong></p>",
     });
   });

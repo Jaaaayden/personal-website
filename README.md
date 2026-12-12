@@ -36,6 +36,12 @@ All optional — no crashes w/ missing google doc for resume/etc
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run lint` | ESLint |
 
+## Writing a blog post
+
+`npm run dev`, then <http://localhost:3000/write>: type, check the preview,
+hit publish. That saves `src/content/blog/<slug>.md`, and any photos in
+`public/blog-photos`; commit them, and it goes live once it reaches `main`. The editor isn't part of the production build.
+
 ## Deployment
 
 Self-hosted with Docker Compose (Caddy + Next.js standalone), auto-deployed
