@@ -29,12 +29,19 @@ All optional — no crashes w/ missing google doc for resume/etc
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Dev server with hot reload |
+| `npm run dev` | Dev server with hot reload, on this machine only |
+| `npm run dev:phone` | The same, open to your network for testing on a phone; no blog editor |
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npm test` | Run the Vitest suite once (game engines have a bot-vs-bot fuzz suite) |
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run lint` | ESLint |
+
+## Writing a blog post
+
+`npm run dev`, then <http://localhost:3000/write>: type, check the preview,
+hit publish. That saves `src/content/blog/<slug>.md`, and any photos in
+`public/blog-photos`; commit them, and it goes live once it reaches `main`. The editor isn't part of the production build.
 
 ## Deployment
 

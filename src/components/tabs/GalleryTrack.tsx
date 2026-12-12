@@ -7,22 +7,25 @@ import {
   PAN_SCALE,
   clampOffset,
   dragGain,
+  dragStep,
   panShift,
+  releaseSpeed,
   springStep,
+  touchRelease,
+  type TouchSample,
 } from "./trackMotion";
 import styles from "./tabs.module.css";
 
 const PLACEHOLDER_COUNT = 8;
 /** Spring smoothing time: settles in about 1.2s, a long unhurried glide. */
 const GLIDE_SMOOTH = 0.36;
-/** A finger expects the strip to stay under it; so does a trackpad swipe. */
-const DIRECT_SMOOTH = 0.1;
-/** Seconds of the release speed the track keeps travelling for. */
+/** A trackpad swipe expects the strip to keep up with it. */
+const WHEEL_SMOOTH = 0.1;
+/** Seconds of the release speed a mouse drag keeps travelling for. */
 const FLING_MOUSE = 0.12;
-const FLING_TOUCH = 0.3;
-/** A pointer that stopped this long before lifting isn't a fling. */
+/** A mouse that stopped this long before letting go isn't a fling. */
 const FLING_STALE_MS = 80;
-/** The furthest one fling carries the track, in viewport widths. */
+/** The furthest one mouse fling carries the track, in viewport widths. */
 const FLING_MAX_VIEWPORTS = 0.6;
 const MIN_SAMPLE_MS = 8;
 const EDGE_FADE_PX = 48;
@@ -45,6 +48,10 @@ interface Frame {
  * target the strip eases toward, and every photo slides inside its frame
  * according to where the frame sits on screen. Both moves are transforms
  * driven from one animation frame loop that stops once the strip is at rest.
+ *
+ * Touch moves like an iPhone scroll view instead: the strip sticks to the
+ * finger, a gentle swipe steps one photo, a quick flick sweeps the strip,
+ * and the ends give and spring back (touchRelease in trackMotion.ts).
  */
 export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -68,6 +75,8 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
     let raf = 0;
     let lastTick = 0;
     let dragged = false;
+    /** Moved by touch: may travel past its ends and spring back. */
+    let elastic = false;
     /** The fold's CSS zoom: screen px per px of the strip's own layout. */
     let zoom = 1;
     /** Detaches the drag in progress, if any. */
@@ -81,8 +90,10 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
       }
       // Fade whichever edge still has photos beyond it. Mid-track neither
       // changes, and writing them anyway would restyle the strip each frame.
-      const left = Math.round(Math.min(EDGE_FADE_PX, -current));
-      const right = Math.round(Math.min(EDGE_FADE_PX, overflow + current));
+      const left = Math.round(Math.max(0, Math.min(EDGE_FADE_PX, -current)));
+      const right = Math.round(
+        Math.max(0, Math.min(EDGE_FADE_PX, overflow + current)),
+      );
       if (left !== fadeLeft) {
         fadeLeft = left;
         viewport.style.setProperty("--fade-left", `${left}px`);
@@ -103,9 +114,9 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
         dt,
         reducedMotion.matches ? 0 : smooth,
       );
-      // A fling can carry the spring a hair past an end of the track.
+      // A mouse fling can carry the spring a hair past an end of the track.
       const inBounds = clampOffset(current, overflow);
-      if (inBounds !== current) {
+      if (!elastic && inBounds !== current) {
         current = inBounds;
         speed = 0;
       }
@@ -117,13 +128,16 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
       raf = current === target ? 0 : requestAnimationFrame(tick);
     };
 
+    const run = () => {
+      if (raf) return;
+      lastTick = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+
     const moveTo = (next: number, nextSmooth: number) => {
       target = clampOffset(next, overflow);
       smooth = nextSmooth;
-      if (!raf && target !== current) {
-        lastTick = performance.now();
-        raf = requestAnimationFrame(tick);
-      }
+      if (target !== current) run();
     };
 
     const measure = () => {
@@ -147,7 +161,9 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
 
     const onPointerDown = (down: PointerEvent) => {
       if (down.pointerType === "mouse" && down.button !== 0) return;
-      endDrag?.(); // a second finger takes the strip over
+      // A second finger takes the strip over, wherever the first left it.
+      const takenOver = endDrag !== null;
+      endDrag?.();
       // Pressing a strip that is still gliding stops it where it is. That
       // press was a catch, not a click on the photo under it.
       const caught = Math.abs(target - current) > 1;
@@ -155,16 +171,84 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
         target = current;
         speed = 0;
       }
-      dragged = caught;
-      const mouse = down.pointerType === "mouse";
-      const gain = mouse ? dragGain(overflow, viewportWidth) : 1;
+      dragged = caught || takenOver;
+      elastic = down.pointerType !== "mouse";
+      if (elastic) trackTouch(down);
+      else trackMouse(down);
+    };
+
+    /** Calls back for one pointer until it lifts or the browser takes it. */
+    const follow = (
+      down: PointerEvent,
+      onMove: (move: PointerEvent) => void,
+      onEnd: (up: PointerEvent) => void,
+    ) => {
+      const move = (e: PointerEvent) => {
+        if (e.pointerId === down.pointerId) onMove(e);
+      };
+      const end = (e: PointerEvent) => {
+        if (e.pointerId !== down.pointerId) return;
+        endDrag?.();
+        onEnd(e);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+      endDrag = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        endDrag = null;
+      };
+    };
+
+    const trackTouch = (down: PointerEvent) => {
+      const from = current;
+      const samples: TouchSample[] = [];
+
+      const onMove = (move: PointerEvent) => {
+        const x = move.clientX / zoom;
+        // The first move can arrive several px late, after the browser has
+        // decided this isn't a page scroll. Start from it, so nothing jumps.
+        const last = samples.at(-1);
+        samples.push({ x, at: move.timeStamp });
+        if (Math.abs(x - down.clientX / zoom) > CLICK_DRAG_THRESHOLD_PX) {
+          dragged = true;
+        }
+        if (!last) return;
+        target = dragStep(target, x - last.x, overflow, viewportWidth);
+        smooth = 0;
+        run();
+      };
+      const onEnd = (up: PointerEvent) => {
+        if (!dragged && target === from) return; // a tap
+        // A cancel means the browser took the gesture over to scroll the page.
+        const swiped = dragged && up.type === "pointerup";
+        const lifted = swiped ? releaseSpeed(samples, up.timeStamp) : 0;
+        const release = touchRelease(
+          from,
+          target,
+          lifted,
+          frames.map((frame) => frame.left),
+          overflow,
+        );
+        current = target;
+        speed = lifted;
+        target = release.target;
+        smooth = release.smooth;
+        run();
+      };
+      follow(down, onMove, onEnd);
+    };
+
+    const trackMouse = (down: PointerEvent) => {
+      const gain = dragGain(overflow, viewportWidth);
       const from = current;
       let velocity = 0;
       let lastX = down.clientX;
       let lastAt = down.timeStamp;
 
       const onMove = (move: PointerEvent) => {
-        if (move.pointerId !== down.pointerId) return;
         // Pointer positions are in screen px; the strip moves in its own.
         const delta = (move.clientX - down.clientX) / zoom;
         if (Math.abs(delta) > CLICK_DRAG_THRESHOLD_PX) dragged = true;
@@ -173,34 +257,20 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
         velocity += ((move.clientX - lastX) / zoom / dt - velocity) * 0.35;
         lastX = move.clientX;
         lastAt = move.timeStamp;
-        moveTo(from + delta * gain, mouse ? GLIDE_SMOOTH : DIRECT_SMOOTH);
+        moveTo(from + delta * gain, GLIDE_SMOOTH);
       };
-      const detach = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-        endDrag = null;
-      };
-      const onUp = (up: PointerEvent) => {
-        if (up.pointerId !== down.pointerId) return;
-        detach();
+      const onEnd = (up: PointerEvent) => {
         const flung = dragged && up.timeStamp - lastAt < FLING_STALE_MS;
         const reach = viewportWidth * FLING_MAX_VIEWPORTS;
         const carry = flung
           ? Math.max(
               -reach,
-              Math.min(
-                reach,
-                velocity * gain * (mouse ? FLING_MOUSE : FLING_TOUCH),
-              ),
+              Math.min(reach, velocity * gain * FLING_MOUSE),
             )
           : 0;
         moveTo(target + carry, GLIDE_SMOOTH);
       };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
-      endDrag = detach;
+      follow(down, onMove, onEnd);
     };
 
     // A real drag shouldn't open the photo the pointer happened to land on.
@@ -221,7 +291,7 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
       const next = clampOffset(target - px / zoom, overflow);
       if (next === target) return; // at an end: let the browser have it
       e.preventDefault();
-      moveTo(next, DIRECT_SMOOTH);
+      moveTo(next, WHEEL_SMOOTH);
     };
 
     // Tabbing to a photo that is off screen brings it into view.

@@ -1,5 +1,7 @@
 /**
- * New post: add src/content/blog/<slug>.md, then redeploy. The filename is the URL.
+ * New post: write it at localhost:3000/write under `npm run dev`, or add
+ * src/content/blog/<slug>.md by hand. It goes live when it reaches main. The
+ * filename is the URL.
  *
  *   src/content/blog/late-night-ramen.md  ->  /blog/late-night-ramen
  *
@@ -7,9 +9,11 @@
  *   title: late night ramen
  *   date: 2026-11-13
  *   summary: optional one-liner for the /blog list
+ *   tags: fun, food          (optional; the filters on /blog)
  *   ---
  *   the body is **markdown**: paragraphs, ## headings, [links](https://x.com),
- *   `code`, ``` blocks, - lists, > quotes.
+ *   `code`, ``` blocks, - lists, > quotes,
+ *   ![caption](/blog-photos/x.webp), > [!update 12/11/26] later notes.
  *
  * Skipped: README.md and files starting with "_" (drafts), e.g. _ideas.md.
  */
@@ -17,6 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { cache } from "react";
+import { parseTags, SLUG } from "./compose";
 import { parseFrontmatter, renderMarkdown, toPlainText } from "./markdown";
 
 export const POSTS_DIR = path.join(process.cwd(), "src", "content", "blog");
@@ -28,14 +33,14 @@ export type Post = {
   date: string;
   /** One line for the index page and the meta description. */
   preview: string;
+  tags: string[];
   html: string;
 };
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PREVIEW_MAX = 140;
 
-function isRealDate(date: string): boolean {
+export function isRealDate(date: string): boolean {
   if (!DATE.test(date)) return false;
   const d = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(date);
@@ -67,6 +72,7 @@ export function parsePost(slug: string, source: string): Post {
     title,
     date,
     preview: clip(summary || toPlainText(body), PREVIEW_MAX),
+    tags: parseTags(data.tags ?? ""),
     html: renderMarkdown(body),
   };
 }
@@ -99,14 +105,4 @@ export function getAllPosts(dir: string = POSTS_DIR): Post[] {
 
 export function getPost(slug: string, dir: string = POSTS_DIR): Post | null {
   return getAllPosts(dir).find((post) => post.slug === slug) ?? null;
-}
-
-/** "2026-11-13" -> "nov 13, 2026", without timezone drift. */
-export function formatDate(date: string): string {
-  const [y, m, d] = date.split("-").map(Number);
-  const month = [
-    "jan", "feb", "mar", "apr", "may", "jun",
-    "jul", "aug", "sep", "oct", "nov", "dec",
-  ][m - 1];
-  return `${month} ${d}, ${y}`;
 }

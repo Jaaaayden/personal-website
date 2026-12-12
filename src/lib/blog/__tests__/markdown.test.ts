@@ -172,3 +172,122 @@ describe("toPlainText", () => {
     );
   });
 });
+
+describe("photos", () => {
+  it("puts a photo on its own line in a figure, with its caption", () => {
+    expect(renderMarkdown("hi\n![the *broth*](/blog-photos/a-1b-800x600.webp)\nbye")).toBe(
+      '<p>hi</p>\n<figure><a href="/blog-photos/a-1b-800x600.webp" target="_blank" rel="noreferrer"><img src="/blog-photos/a-1b-800x600.webp" alt="the broth" width="800" height="600" style="max-width:min(100%,107vh)" loading="lazy" /></a><figcaption>the <em>broth</em></figcaption></figure>\n<p>bye</p>'
+    );
+  });
+
+  it("works without a caption, without a size, and mid-line", () => {
+    expect(renderMarkdown("![](https://x.com/a.png)")).toBe(
+      '<figure><a href="https://x.com/a.png" target="_blank" rel="noreferrer" aria-label="open photo"><img src="https://x.com/a.png" alt="" loading="lazy" /></a></figure>'
+    );
+    expect(renderInline("see ![x](/a.png) here")).toBe(
+      'see <img src="/a.png" alt="x" loading="lazy" /> here'
+    );
+    expect(renderInline("[![x](/a.png)](/b)")).toBe(
+      '<a href="/b"><img src="/a.png" alt="x" loading="lazy" /></a>'
+    );
+  });
+
+  it("can't inject markup or odd schemes", () => {
+    expect(renderMarkdown('![" onerror="x](/a.png)')).not.toContain('" onerror="');
+    expect(renderMarkdown("![hi](javascript:alert(1))")).toBe("<p>hi</p>");
+    expect(renderInline("a ![hi](data:image/svg+xml,x)")).toBe("a hi");
+  });
+
+  it("leaves the caption, not the markup, in previews", () => {
+    expect(toPlainText("one\n\n![two](/a.png)\n\nthree")).toBe("one two three");
+  });
+});
+
+describe("updates", () => {
+  it("renders a dated note", () => {
+    expect(renderMarkdown("before\n\n> [!update 12/11/26] it's **fixed**\n\nafter")).toBe(
+      "<p>before</p>\n<aside><small>update · dec 11, 2026</small>\n<p>it&#39;s <strong>fixed</strong></p></aside>\n<p>after</p>"
+    );
+  });
+
+  it("works undated and over several lines", () => {
+    expect(renderMarkdown("> [!update]\n> one\n>\n> - two")).toBe(
+      "<aside><small>update</small>\n<p>one</p>\n<ul><li>two</li></ul></aside>"
+    );
+  });
+
+  it("escapes the date, and leaves ordinary quotes alone", () => {
+    expect(renderMarkdown("> [!update <b>] x")).toContain("&lt;b&gt;");
+    expect(renderMarkdown("> an [!update] inside")).toContain("<blockquote>");
+  });
+});
+
+describe("photo layout", () => {
+  it("scales a photo and puts text above and below it", () => {
+    const html = renderMarkdown("![before: **#37** | dec 1](/a.png 50%)");
+    expect(html).toContain('<figure style="--size:50%"><p data-above>before: <strong>#37</strong></p><a ');
+    expect(html).toContain('alt="before: #37: dec 1"');
+    expect(html).toContain("<figcaption>dec 1</figcaption></figure>");
+  });
+
+  it("keeps text above without any below", () => {
+    const html = renderMarkdown("![before |](/a.png)");
+    expect(html).toContain("<p data-above>before</p>");
+    expect(html).not.toContain("figcaption");
+  });
+
+  it("puts photos on touching lines side by side, at one height", () => {
+    const html = renderMarkdown("![a](/a-1-1600x800.webp 80%)\n![b](/b-1-800x800.webp 80%)\ntext");
+    expect(html).toMatch(/^<div data-row style="--columns:minmax\(0,2\.000fr\) minmax\(0,1\.000fr\);--size:80%"><figure>/);
+    expect(html.match(/<figure>/g)).toHaveLength(2);
+    expect(html).toMatch(/<\/div>\n<p>text<\/p>$/);
+  });
+
+  it("stacks them when a blank line is between", () => {
+    expect(renderMarkdown("![](/a.png)\n\n![](/b.png)")).not.toContain("data-row");
+  });
+
+  it("drops a bad address from a row", () => {
+    const html = renderMarkdown("![](/a.png)\n![x](javascript:alert(1))");
+    expect(html).not.toContain("javascript");
+    expect(html).not.toContain("data-row");
+  });
+});
+
+describe("videos", () => {
+  const url = "https://youtu.be/1A15sdip4hE?si=x&t=90";
+
+  it("embeds a YouTube link alone on its line", () => {
+    const html = renderMarkdown(`see\n\n${url}\n\nbye`);
+    expect(html).toContain('<figure><iframe src="https://www.youtube-nocookie.com/embed/1A15sdip4hE?start=90" title="YouTube video"');
+    expect(renderMarkdown(`see [this](${url}) run`)).not.toContain("iframe");
+    expect(renderMarkdown(`[my run](${url})`)).not.toContain("iframe");
+  });
+
+  it("takes a size, text, and a photo beside it", () => {
+    expect(renderMarkdown(`![game 1 | a win](${url} 50%)`)).toMatch(
+      /^<figure style="--size:50%"><p data-above>game 1<\/p><iframe [^>]*title="game 1: a win".*<figcaption>a win<\/figcaption>/,
+    );
+    expect(renderMarkdown(`${url}\n![](/a-1-800x800.webp)`)).toContain(
+      "--columns:minmax(0,1.778fr) minmax(0,1.000fr)",
+    );
+  });
+
+  it("is a picture in the editor, quotes and lists included", () => {
+    for (const body of [url, `> ${url}`, `- one\n  - two\n  ${url}`]) {
+      const html = renderMarkdown(body, true);
+      expect(html).not.toContain("iframe");
+    }
+    expect(renderMarkdown(url, true)).toContain("https://i.ytimg.com/vi/1A15sdip4hE/hqdefault.jpg");
+  });
+
+  it("leaves the link out of previews", () => {
+    expect(toPlainText(`one\n\n${url}\n\ntwo`)).toBe("one two");
+  });
+});
+
+it("renders a link in a photo's caption without losing the photo", () => {
+  const html = renderMarkdown("![from [this](https://x.com) post](/a.png)");
+  expect(html).toContain('<img src="/a.png" alt="from this post"');
+  expect(html).toContain('<figcaption>from <a href="https://x.com"');
+});

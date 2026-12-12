@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatDate, getAllPosts } from "@/lib/blog/posts";
+import { Suspense } from "react";
+import PostList, { PostListView } from "@/components/blog/PostList";
+import { getAllPosts } from "@/lib/blog/posts";
 import styles from "./blog.module.css";
 
 export const metadata: Metadata = {
@@ -9,33 +11,35 @@ export const metadata: Metadata = {
 };
 
 export default function BlogIndex() {
-  const posts = getAllPosts();
+  // Just what the list shows; a post's text stays on its own page.
+  const posts = getAllPosts().map(({ slug, title, date, preview, tags }) => ({
+    slug,
+    title,
+    date,
+    preview,
+    tags,
+  }));
 
   return (
     <main className={styles.main}>
       <header className={styles.header}>
         <h1 className={styles.title}>blog</h1>
         <p className="text-dim">short, random thoughts.</p>
+        {process.env.NODE_ENV === "development" && (
+          <p className="mono">
+            <Link href="/write">+ new post</Link>
+          </p>
+        )}
       </header>
 
       {posts.length === 0 ? (
         <p className="text-dim mono">coming soon.</p>
       ) : (
-        <ul className={styles.list}>
-          {posts.map((post) => (
-            <li key={post.slug}>
-              <Link href={`/blog/${post.slug}`} className={styles.item}>
-                <time dateTime={post.date} className={`${styles.date} mono`}>
-                  {formatDate(post.date)}
-                </time>
-                <span className={styles.itemText}>
-                  <span className={styles.itemTitle}>{post.title}</span>
-                  <span className={styles.itemPreview}>{post.preview}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        // The page is prerendered, so the full list is in its HTML and the
+        // ?tag= filter applies in the browser.
+        <Suspense fallback={<PostListView posts={posts} tag={null} />}>
+          <PostList posts={posts} />
+        </Suspense>
       )}
     </main>
   );

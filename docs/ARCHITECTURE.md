@@ -20,8 +20,9 @@ future work.
 | Tests | **Vitest** (Playwright also installed) | Unit tests for game logic under `src/games/**/__tests__` |
 | Lint | **ESLint** (`eslint-config-next`) | Style and correctness rules |
 
-[`next.config.ts`](../next.config.ts) is intentionally empty — the app runs on pure
-convention with no custom build configuration.
+[`next.config.ts`](../next.config.ts) is small: standalone output for Docker, and
+`page.dev.tsx` / `route.dev.ts` files (the blog editor at `/write`) that only exist
+under `npm run dev`.
 
 ## 2. The Next.js mental model (the one big idea)
 
