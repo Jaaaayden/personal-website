@@ -234,8 +234,23 @@ export default function Writer({
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    // Links inside the site swap the page without a beforeunload.
+    const ask = (e: MouseEvent) => {
+      const link = (e.target as Element).closest?.("a");
+      if (!link || link.target === "_blank" || link.origin !== location.origin) {
+        return;
+      }
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (window.confirm("Leave without saving your changes?")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    window.addEventListener("click", ask, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("click", ask, true);
+    };
   }, [dirty]);
 
   const option = (f: PostFile) => (
@@ -264,6 +279,8 @@ export default function Writer({
           className={`${styles.input} ${styles.picker}`}
           aria-label="Post to edit"
           value={open?.file ?? ""}
+          // What's being saved or added belongs to the post that's open.
+          disabled={saving || adding}
           onChange={(e) => show(e.target.value)}
         >
           <option value="">+ new post</option>
@@ -279,10 +296,8 @@ export default function Writer({
       <div className={styles.columns}>
         <form
           className={styles.form}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save(false);
-          }}
+          // Enter in a field must not publish; only the button does.
+          onSubmit={(e) => e.preventDefault()}
         >
           <label className={styles.field}>
             <span className={styles.label}>title</span>
@@ -387,7 +402,12 @@ export default function Writer({
           </p>
 
           <div className={styles.actions}>
-            <button className="btn btn-accent" disabled={saving}>
+            <button
+              type="button"
+              className="btn btn-accent"
+              disabled={saving}
+              onClick={() => void save(false)}
+            >
               {published ? "save" : "publish"}
             </button>
             <button

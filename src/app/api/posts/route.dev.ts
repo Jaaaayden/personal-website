@@ -1,13 +1,16 @@
 import { listPostFiles, PostError, savePost } from "@/lib/blog/files";
 import { refuseOtherMachines } from "@/lib/blog/local";
-import { clearRenamed } from "@/lib/blog/renames";
+import { settleRenames } from "@/lib/blog/renames";
 import { readJsonObject } from "@/lib/jsonBody";
+
+/** Far past any real post; the 64KB the public forms get is not. */
+const MAX_POST_BYTES = 5 * 1024 * 1024;
 
 /** Saves one post from the editor at /write. Exists under `npm run dev` only. */
 export async function POST(request: Request) {
   const refused = refuseOtherMachines(request);
   if (refused) return refused;
-  const body = await readJsonObject(request);
+  const body = await readJsonObject(request, MAX_POST_BYTES);
   if (body instanceof Response) return body;
 
   const text = (key: string) => {
@@ -30,10 +33,10 @@ export async function POST(request: Request) {
         : null,
     );
     try {
-      clearRenamed();
+      settleRenames();
     } catch (err) {
       // The post is saved by now; a leftover photo is no reason to say it isn't.
-      console.error("clearing renamed photos failed:", err);
+      console.error("tidying renamed photos failed:", err);
     }
     return Response.json({ file, files: listPostFiles() });
   } catch (err) {

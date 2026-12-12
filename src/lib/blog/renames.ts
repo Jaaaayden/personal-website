@@ -8,10 +8,16 @@ import { POSTS_DIR } from "./posts";
 
 export const PHOTOS_DIR = path.join(process.cwd(), "public", PHOTO_PATH);
 
-/** Old names of renamed photos, removed once no saved post uses them. Global
- *  because `next dev` can load this file separately for each route. */
-const shared = globalThis as { renamedBlogPhotos?: Set<string> };
-const renamed = (shared.renamedBlogPhotos ??= new Set());
+/**
+ * Photos renamed since the dev server started, by file name. An `old` name is
+ * removed once no saved post uses it; its bytes are kept so undoing the rename
+ * can bring it back. Global because `next dev` can load this file separately
+ * for each route.
+ */
+const shared = globalThis as {
+  blogPhotoRenames?: Map<string, { bytes: Buffer; old: boolean }>;
+};
+const renames = (shared.blogPhotoRenames ??= new Map());
 
 /**
  * Gives a photo a new name and returns its new address. The old file stays
@@ -34,29 +40,32 @@ export function renamePhoto(
   if (next === file) return src;
   const from = path.join(dir, file);
   const to = path.join(dir, next);
-  if (fs.existsSync(to) && !fs.readFileSync(to).equals(fs.readFileSync(from))) {
+  const bytes = fs.readFileSync(from);
+  if (fs.existsSync(to) && !fs.readFileSync(to).equals(bytes)) {
     throw new PostError(`another photo is already called ${base}`);
   }
-  fs.copyFileSync(from, to);
-  renamed.add(file);
-  renamed.delete(next);
+  fs.writeFileSync(to, bytes);
+  renames.set(file, { bytes, old: true });
+  renames.set(next, { bytes, old: false });
   return `/${PHOTO_PATH}/${next}`;
 }
 
-/** Removes the old copies of renamed photos that no saved post or draft uses. */
-export function clearRenamed(
+/** After a save: removes old names no post or draft uses, and puts back any
+ *  renamed photo one does use. */
+export function settleRenames(
   dir: string = PHOTOS_DIR,
   postsDir: string = POSTS_DIR,
 ): void {
-  if (!renamed.size) return;
+  if (!renames.size) return;
   const posts = fs
     .readdirSync(postsDir)
     .filter((file) => file.endsWith(".md"))
     .map((file) => fs.readFileSync(path.join(postsDir, file), "utf8"))
     .join("\n");
-  for (const file of renamed) {
-    if (posts.includes(`/${PHOTO_PATH}/${file}`)) continue;
-    fs.rmSync(path.join(dir, file), { force: true });
-    renamed.delete(file);
+  for (const [file, { bytes, old }] of renames) {
+    const full = path.join(dir, file);
+    const used = posts.includes(`/${PHOTO_PATH}/${file}`);
+    if (used && !fs.existsSync(full)) fs.writeFileSync(full, bytes);
+    else if (!used && old) fs.rmSync(full, { force: true });
   }
 }

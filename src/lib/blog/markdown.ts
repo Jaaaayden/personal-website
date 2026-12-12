@@ -186,7 +186,7 @@ export function renderInline(text: string): string {
 
   // ![caption](photo) in the middle of a line; before links, which it contains.
   out = out.replace(
-    /!\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+\d{1,3}%)?\)/g,
+    /!\[((?:[^[\]]|\[[^[\]]*\])*)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+\d{1,3}%)?\)/g,
     (_, alt: string, raw: string) => {
       const src = safePhoto(unescapeHtml(raw));
       return src === null ? alt : hold(renderImg(unescapeHtml(alt), src, true));

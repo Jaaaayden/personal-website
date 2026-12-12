@@ -88,9 +88,19 @@ export function savePost(
     throw new PostError(`${file} already exists. Change the address`);
   }
   fs.mkdirSync(dir, { recursive: true });
-  if (from && from.file !== file) {
-    fs.renameSync(path.join(dir, from.file), target);
+  // Write it all before touching the post: a save that fails part way leaves
+  // the old file as it was, and never a half-written or half-published one.
+  const temp = `${target}.tmp`;
+  try {
+    fs.writeFileSync(temp, composePost(fields), "utf8");
+    if (from && same && from.file !== file) {
+      fs.renameSync(path.join(dir, from.file), target); // only its case changed
+    }
+    fs.renameSync(temp, target);
+  } catch (err) {
+    fs.rmSync(temp, { force: true });
+    throw err;
   }
-  fs.writeFileSync(target, composePost(fields), "utf8");
+  if (from && !same) fs.rmSync(path.join(dir, from.file));
   return file;
 }

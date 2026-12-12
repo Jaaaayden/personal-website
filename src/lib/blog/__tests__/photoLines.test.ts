@@ -179,3 +179,53 @@ describe("renaming", () => {
     expect(photoName("https://youtu.be/1A15sdip4hE")).toBeNull();
   });
 });
+
+describe("photos inside other blocks", () => {
+  it("keeps quote marks and indents", () => {
+    const quoted = "> hi\n>\n> ![](/a.webp)\n>\n> ![](/b.webp)";
+    const joined = "> hi\n>\n> ![¦](/a.webp)\n> ![](/b.webp)";
+    const at = quoted.indexOf("/a");
+    expect(after(quoted, resizePhotos(quoted, at, 50))).toBe(
+      "> hi\n>\n> ![¦](/a.webp 50%)\n>\n> ![](/b.webp)",
+    );
+    expect(after(quoted, toggleSideBySide(quoted, at))).toBe(joined);
+    const row = joined.replace("¦", "");
+    expect(after(row, toggleSideBySide(row, at))).toBe(
+      "> hi\n>\n> ![¦](/a.webp)\n>\n> ![](/b.webp)",
+    );
+    const list = "- one\n  ![](/a.webp)\n- two";
+    expect(after(list, resizePhotos(list, 8, 50))).toBe(
+      "- one\n  ![¦](/a.webp 50%)\n- two",
+    );
+    expect(after(list, writeAbove(list, 8))).toBe("- one\n  ![¦ |](/a.webp)\n- two");
+  });
+
+  it("doesn't pair a photo in a quote with one outside it", () => {
+    const body = "> ![](/a.webp)\n\n![](/b.webp)";
+    expect(toggleSideBySide(body, 4)).toBeNull();
+    expect(toggleSideBySide(body, body.length)).toBeNull();
+    expect(photoRowAt("> ![](/a.webp)\n![](/b.webp)", 4)?.photos).toHaveLength(1);
+  });
+
+  it("finds the copy that was clicked, skipping code", () => {
+    const body = "```\n![](/a.webp)\n```\n> ![](/a.webp)\n\n![](/a.webp)\n> [!update] ![](/a.webp)";
+    const found = [0, 1, 2, 3].map((n) => findPhoto(body, "/a.webp", n));
+    expect(found).toEqual([
+      body.indexOf("> ![") + 4,
+      body.indexOf("\n\n![") + 4,
+      body.lastIndexOf("![") + 2,
+      -1,
+    ]);
+  });
+
+  it("allows brackets and links in a photo's text", () => {
+    expect(parsePhoto("![from [this](https://x.com) post](/a.webp)")).toMatchObject({
+      below: "from [this](https://x.com) post",
+      src: "/a.webp",
+    });
+    expect(parsePhoto("![see [1] | x](/a.webp 50%)")).toMatchObject({
+      above: "see [1]",
+      size: 50,
+    });
+  });
+});

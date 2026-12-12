@@ -161,7 +161,9 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
 
     const onPointerDown = (down: PointerEvent) => {
       if (down.pointerType === "mouse" && down.button !== 0) return;
-      endDrag?.(); // a second finger takes the strip over
+      // A second finger takes the strip over, wherever the first left it.
+      const takenOver = endDrag !== null;
+      endDrag?.();
       // Pressing a strip that is still gliding stops it where it is. That
       // press was a catch, not a click on the photo under it.
       const caught = Math.abs(target - current) > 1;
@@ -169,7 +171,7 @@ export default function GalleryTrack({ items, emptyHint }: GalleryTrackProps) {
         target = current;
         speed = 0;
       }
-      dragged = caught;
+      dragged = caught || takenOver;
       elastic = down.pointerType !== "mouse";
       if (elastic) trackTouch(down);
       else trackMouse(down);

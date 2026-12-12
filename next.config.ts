@@ -2,7 +2,11 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 export default function config(phase: string): NextConfig {
-  const dev = phase === PHASE_DEVELOPMENT_SERVER;
+  // `npm run dev` listens on this machine only. Anything else, such as
+  // `npm run dev:phone`, can be reached from the network and gets no editor.
+  const editor =
+    phase === PHASE_DEVELOPMENT_SERVER &&
+    process.env.npm_lifecycle_event === "dev";
   return {
     // Emit a self-contained server bundle (.next/standalone) for Docker.
     // Run with `node server.js`; public/ and .next/static/ are not included
@@ -12,6 +16,6 @@ export default function config(phase: string): NextConfig {
     poweredByHeader: false,
     // Routes named page.dev.tsx / route.dev.ts (the blog editor) exist under
     // `npm run dev` only. The production build never sees them.
-    pageExtensions: [...(dev ? ["dev.tsx", "dev.ts"] : []), "tsx", "ts"],
+    pageExtensions: [...(editor ? ["dev.tsx", "dev.ts"] : []), "tsx", "ts"],
   };
 }

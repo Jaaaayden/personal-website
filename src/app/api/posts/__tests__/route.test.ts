@@ -7,7 +7,7 @@ const { savePost, savePhoto } = vi.hoisted(() => ({
   savePhoto: vi.fn(async () => "/blog-photos/a.webp"),
 }));
 vi.mock("@/lib/blog/photos", () => ({ savePhoto }));
-vi.mock("@/lib/blog/renames", () => ({ clearRenamed: () => {} }));
+vi.mock("@/lib/blog/renames", () => ({ settleRenames: () => {} }));
 vi.mock("@/lib/blog/files", () => ({
   PostError: class extends Error {},
   listPostFiles: () => [],
@@ -29,6 +29,15 @@ describe("POST /api/posts", () => {
   it("saves from this machine", async () => {
     expect((await post("localhost:3000")).status).toBe(200);
     expect(savePost).toHaveBeenCalledOnce();
+  });
+
+  it("takes a post far longer than the public forms allow", async () => {
+    const long = new Request("http://localhost:3000/api/posts", {
+      method: "POST",
+      headers: { host: "localhost:3000", "content-type": "application/json" },
+      body: JSON.stringify({ slug: "x", title: "x", body: "word ".repeat(50_000) }),
+    });
+    expect((await POST(long)).status).toBe(200);
   });
 
   it("refuses other machines, rebound names and cross-site form posts", async () => {

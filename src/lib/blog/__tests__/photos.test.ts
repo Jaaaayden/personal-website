@@ -4,7 +4,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { savePhoto } from "../photos";
-import { clearRenamed, renamePhoto } from "../renames";
+import { settleRenames, renamePhoto } from "../renames";
 
 describe("savePhoto", () => {
   let dir: string;
@@ -84,14 +84,20 @@ describe("savePhoto", () => {
 
     const next = renamePhoto(src, "Old LB", dir);
     expect(next).toBe("/blog-photos/old-lb-80x40.webp");
-    clearRenamed(dir, posts);
+    settleRenames(dir, posts);
     expect(files()).toHaveLength(2);
 
     fs.writeFileSync(draft, `![](${next})`);
-    clearRenamed(dir, posts);
+    settleRenames(dir, posts);
     expect(files()).toEqual(["old-lb-80x40.webp"]);
     expect(renamePhoto(next, "old lb", dir)).toBe(next);
-    clearRenamed(dir, posts);
+
+    // undone after the save: the old file comes back
+    fs.writeFileSync(draft, `![](${src})`);
+    settleRenames(dir, posts);
+    expect(files()).toContain(path.basename(src));
+    fs.writeFileSync(draft, `![](${next})`);
+    settleRenames(dir, posts);
     expect(files()).toEqual(["old-lb-80x40.webp"]);
     fs.rmSync(posts, { recursive: true });
   });

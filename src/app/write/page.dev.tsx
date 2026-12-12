@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 import Writer from "@/components/blog/Writer";
 import { fileName } from "@/lib/blog/compose";
 import { listPostFiles } from "@/lib/blog/files";
+import { isThisMachine } from "@/lib/blog/local";
 
 export const metadata: Metadata = { title: "write · Jayden Le" };
 
@@ -16,6 +19,7 @@ function today(): string {
 export default async function WritePage(props: {
   searchParams: Promise<{ post?: string | string[] }>;
 }) {
+  if (!isThisMachine((await headers()).get("host"))) notFound(); // has drafts
   const { post } = await props.searchParams;
   return (
     <Writer

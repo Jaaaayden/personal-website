@@ -13,7 +13,10 @@ const tooLarge = () =>
  * Reads a body as text, giving up as soon as it passes the cap, so an
  * oversized upload is never held in memory. Returns null when it is too big.
  */
-async function readCapped(request: Request): Promise<string | null> {
+async function readCapped(
+  request: Request,
+  maxBytes: number,
+): Promise<string | null> {
   if (!request.body) return "";
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
@@ -23,7 +26,7 @@ async function readCapped(request: Request): Promise<string | null> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
       return null;
     }
@@ -37,7 +40,8 @@ async function readCapped(request: Request): Promise<string | null> {
  *  send no CORS headers), so other sites can't make their visitors' browsers
  *  post here — a text/plain body would skip the preflight entirely. */
 export async function readJsonObject(
-  request: Request
+  request: Request,
+  maxBytes: number = MAX_BODY_BYTES
 ): Promise<Record<string, unknown> | Response> {
   const type = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!type.startsWith("application/json")) {
@@ -46,10 +50,10 @@ export async function readJsonObject(
 
   // The declared length is checked first so an honest oversized request is
   // refused without reading any of it; the capped read covers the rest.
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
+  if (Number(request.headers.get("content-length")) > maxBytes) {
     return tooLarge();
   }
-  const text = await readCapped(request);
+  const text = await readCapped(request, maxBytes);
   if (text === null) return tooLarge();
 
   let body: unknown;

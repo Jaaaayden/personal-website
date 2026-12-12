@@ -291,7 +291,7 @@
   text-align: center;
 }
 
-.prose figure a {
+.prose figure > a {
   display: block;
   cursor: zoom-in;
 }
@@ -379,7 +379,7 @@
   align-self: end;
 }
 
-.prose [data-row] :is(a, iframe) {
+.prose [data-row] figure > :is(a, iframe) {
   grid-row: 2;
 }
 

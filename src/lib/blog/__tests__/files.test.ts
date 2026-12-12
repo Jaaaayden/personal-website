@@ -119,6 +119,20 @@ describe("savePost", () => {
     expect(savePost(ramen, true, opened(tab.file), dir)).toBe(tab.file);
   });
 
+  it("leaves the draft alone when a save fails part way", () => {
+    savePost(ramen, true, null, dir);
+    const before = fs.readFileSync(path.join(dir, "_late-night-ramen.md"), "utf8");
+    // a folder where the temporary file goes makes the write fail
+    fs.mkdirSync(path.join(dir, "late-night-ramen.md.tmp", "x"), { recursive: true });
+    const tab = opened("_late-night-ramen.md");
+    expect(() => savePost({ ...ramen, body: "v2" }, false, tab, dir)).toThrow();
+    fs.rmSync(path.join(dir, "late-night-ramen.md.tmp"), { recursive: true });
+    expect(files()).toEqual(["_late-night-ramen.md"]);
+    expect(fs.readFileSync(path.join(dir, "_late-night-ramen.md"), "utf8")).toBe(before);
+    expect(savePost(ramen, false, tab, dir)).toBe("late-night-ramen.md");
+    expect(files()).toEqual(["late-night-ramen.md"]);
+  });
+
   it("stays inside the blog folder", () => {
     const outside = path.join(dir, "..", `${path.basename(dir)}-outside.md`);
     fs.writeFileSync(outside, "keep me");

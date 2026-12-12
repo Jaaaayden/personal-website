@@ -285,3 +285,9 @@ describe("videos", () => {
     expect(toPlainText(`one\n\n${url}\n\ntwo`)).toBe("one two");
   });
 });
+
+it("renders a link in a photo's caption without losing the photo", () => {
+  const html = renderMarkdown("![from [this](https://x.com) post](/a.png)");
+  expect(html).toContain('<img src="/a.png" alt="from this post"');
+  expect(html).toContain('<figcaption>from <a href="https://x.com"');
+});

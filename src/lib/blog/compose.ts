@@ -174,8 +174,9 @@ export interface PhotoLine {
   size: number;
 }
 
+/** The text may hold [brackets] and [links](/x), one level deep. */
 const PHOTO_LINE =
-  /^\s*!\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+(\d{1,3})%)?\)\s*$/;
+  /^\s*!\[((?:[^[\]]|\[[^[\]]*\])*)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+(\d{1,3})%)?\)\s*$/;
 
 /** A bare link, or one whose label is just the link: [x](x) */
 const LINK_LINE =
@@ -218,54 +219,87 @@ export interface Edit {
   cursor: number;
 }
 
+interface PostLine {
+  start: number;
+  text: string;
+  /** What comes before a photo: an indent, quote marks, an update's label. */
+  prefix: string;
+  photo: PhotoLine | null;
+}
+
+const PREFIX = /^(?:[\s>]*>\s*\[!update[^\]]*\]\s*|[\s>]*)/i;
+
+/** The post's lines, with the photos the page would show as figures. */
+function readLines(body: string): PostLine[] {
+  let start = 0;
+  let fence = "";
+  return body.split("\n").map((text) => {
+    const prefix = PREFIX.exec(text)![0];
+    const rest = text.slice(prefix.length);
+    const marks = /^(`{3,}|~{3,})\s*([\w+-]*)\s*$/.exec(rest);
+    const inCode = fence !== "" || marks !== null;
+    if (marks && !fence) fence = marks[1];
+    else if (marks && !marks[2] && marks[1].startsWith(fence)) fence = "";
+    const line = { start, text, prefix, photo: inCode ? null : parsePhoto(rest) };
+    start += text.length + 1;
+    return line;
+  });
+}
+
+const quoteMarks = (line: PostLine) => /^[\s>]*/.exec(line.text)![0].trimEnd();
+const depth = (line: PostLine) => quoteMarks(line).replace(/\s/g, "").length;
+
 interface PhotoRow {
   /** Photos on lines that touch, which show side by side. */
   photos: PhotoLine[];
   /** Which one the cursor is on. */
   index: number;
-  from: number;
-  to: number;
+  /** The same row as lines `first`..`last` of the post. */
+  lines: PostLine[];
+  first: number;
+  last: number;
+}
+
+/** The row of photos that line `at` belongs to, if it holds one. */
+function rowOf(lines: PostLine[], at: number): PhotoRow | null {
+  if (!lines[at]?.photo) return null;
+  const beside = (n: number) =>
+    lines[n]?.photo && depth(lines[n]) === depth(lines[at]);
+  let first = at;
+  let last = at;
+  while (beside(first - 1)) first--;
+  while (beside(last + 1)) last++;
+  const photos = lines.slice(first, last + 1).map((line) => line.photo!);
+  return { photos, index: at - first, lines, first, last };
 }
 
 /** The photo the cursor is on, with the ones beside it. */
 export function photoRowAt(body: string, cursor: number): PhotoRow | null {
-  const lines = body.split("\n");
-  const starts: number[] = [];
-  let start = 0;
-  for (const line of lines) {
-    starts.push(start);
-    start += line.length + 1;
-  }
-  const at = starts.findLastIndex((s) => s <= cursor);
-  const photos = lines.map(parsePhoto);
-  if (!photos[at]) return null;
-  let first = at;
-  let last = at;
-  while (photos[first - 1]) first--;
-  while (photos[last + 1]) last++;
-  return {
-    photos: photos.slice(first, last + 1) as PhotoLine[],
-    index: at - first,
-    from: starts[first],
-    to: starts[last] + lines[last].length,
-  };
+  const lines = readLines(body);
+  return rowOf(lines, lines.findLastIndex((line) => line.start <= cursor));
 }
 
-/** Writes photos back over `from`..`to`, leaving the cursor in one's text. */
+/** Writes photos back over lines `first`..`last`, each behind the prefix it
+ *  had, leaving the cursor in the text of photo `index`. */
 function rewrite(
-  photos: PhotoLine[],
+  lines: PostLine[],
+  first: number,
+  last: number,
   index: number,
   gap: string,
-  from: number,
-  to: number,
+  change: Partial<PhotoLine> = {},
 ): Edit {
-  const lines = photos.map(writePhoto);
-  const before = lines.slice(0, index).map((line) => line + gap).join("");
+  const photos = lines.slice(first, last + 1).filter((line) => line.photo);
+  const texts = photos.map(
+    (line) => line.prefix + writePhoto({ ...line.photo!, ...change }),
+  );
+  const before = texts.slice(0, index).map((text) => text + gap).join("");
+  const from = lines[first].start;
   return {
     from,
-    to,
-    text: lines.join(gap),
-    cursor: from + before.length + "![".length,
+    to: lines[last].start + lines[last].text.length,
+    text: texts.join(gap),
+    cursor: from + before.length + photos[index].prefix.length + "![".length,
   };
 }
 
@@ -277,8 +311,7 @@ export function resizePhotos(
 ): Edit | null {
   const row = photoRowAt(body, cursor);
   if (!row) return null;
-  const photos = row.photos.map((photo) => ({ ...photo, size }));
-  return rewrite(photos, row.index, "\n", row.from, row.to);
+  return rewrite(row.lines, row.first, row.last, row.index, "\n", { size });
 }
 
 /** Puts the cursor's photo beside the next one (or the one before), or
@@ -286,20 +319,26 @@ export function resizePhotos(
 export function toggleSideBySide(body: string, cursor: number): Edit | null {
   const row = photoRowAt(body, cursor);
   if (!row) return null;
+  const { lines, first, last, index } = row;
   if (row.photos.length > 1) {
-    return rewrite(row.photos, row.index, "\n\n", row.from, row.to);
+    // Inside a quote the blank line needs its quote marks too.
+    const gap = `\n${quoteMarks(lines[first])}\n`;
+    return rewrite(lines, first, last, index, gap);
   }
-  const gapAfter = /^\s*\n/.exec(body.slice(row.to))?.[0].length ?? 0;
-  const next = gapAfter ? photoRowAt(body, row.to + gapAfter) : null;
-  if (next) {
-    return rewrite([...row.photos, ...next.photos], 0, "\n", row.from, next.to);
-  }
-  const before = body.slice(0, row.from).trimEnd().length;
-  const last = before ? photoRowAt(body, before) : null;
-  if (last) {
-    const photos = [...last.photos, ...row.photos];
-    return rewrite(photos, photos.length - 1, "\n", last.from, row.to);
-  }
+  /** The nearest row that way with only blank lines of this quote between. */
+  const neighbour = (step: 1 | -1) => {
+    let at = first + step;
+    while (lines[at] && !lines[at].text.replace(/[\s>]/g, "")) at += step;
+    const found = rowOf(lines, at);
+    const between = lines.slice(Math.min(at, first), Math.max(at, first) + 1);
+    return found && between.every((l) => depth(l) === depth(lines[first]))
+      ? found
+      : null;
+  };
+  const next = neighbour(1);
+  if (next) return rewrite(lines, first, next.last, 0, "\n");
+  const before = neighbour(-1);
+  if (before) return rewrite(lines, before.first, last, before.photos.length, "\n");
   return null;
 }
 
@@ -307,18 +346,14 @@ export function toggleSideBySide(body: string, cursor: number): Edit | null {
 export function writeAbove(body: string, cursor: number): Edit | null {
   const row = photoRowAt(body, cursor);
   if (!row) return null;
+  const at = row.first + row.index;
+  const edit = rewrite(row.lines, at, at, 0, "\n");
   const photo = row.photos[row.index];
-  const lineStart = body.lastIndexOf("\n", cursor - 1) + 1;
-  const lineEnd = body.indexOf("\n", cursor);
-  const to = lineEnd === -1 ? body.length : lineEnd;
-  const line = writePhoto(photo);
-  const text = photo.above ? line : `![ | ${line.slice("![".length)}`.replace("| ]", "|]");
-  return {
-    from: lineStart,
-    to,
-    text,
-    cursor: lineStart + "![".length + photo.above.length,
-  };
+  if (photo.above) return { ...edit, cursor: edit.cursor + photo.above.length };
+  const { prefix } = row.lines[at];
+  const rest = edit.text.slice(prefix.length + "![".length);
+  const text = rest.startsWith("]") ? `![ |${rest}` : `![ | ${rest}`;
+  return { ...edit, text: prefix + text };
 }
 
 /** Points every use of one photo at its new address. */
@@ -340,16 +375,10 @@ export function photoName(src: string): string | null {
 
 /** Where the `nth` photo with this address is in the post, or -1. */
 export function findPhoto(body: string, src: string, nth: number): number {
-  let start = 0;
-  let seen = 0;
-  for (const line of body.split("\n")) {
-    if (parsePhoto(line)?.src === src && seen++ === nth) {
-      const text = line.indexOf("![");
-      return text === -1 ? start : start + text + "![".length;
-    }
-    start += line.length + 1;
-  }
-  return -1;
+  const line = readLines(body).filter((l) => l.photo?.src === src)[nth];
+  if (!line) return -1;
+  const at = line.prefix.length;
+  return line.start + at + (line.text.startsWith("![", at) ? "![".length : 0);
 }
 
 /** "2026-12-11" -> "> [!update 12/11/26] ", ready to type after. */
