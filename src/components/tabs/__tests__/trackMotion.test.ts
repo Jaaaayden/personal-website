@@ -4,8 +4,11 @@ import {
   approach,
   clampOffset,
   dragGain,
+  dragStep,
   panShift,
+  releaseSpeed,
   springStep,
+  touchRelease,
 } from "../trackMotion";
 
 describe("clampOffset", () => {
@@ -122,5 +125,94 @@ describe("dragGain", () => {
 
   it("is 1 before the viewport has been measured", () => {
     expect(dragGain(500, 0)).toBe(1);
+  });
+});
+
+describe("releaseSpeed", () => {
+  it("reads the speed over the end of the swipe", () => {
+    const samples = [0, 16, 32, 48].map((at) => ({ x: -at * 2, at }));
+    expect(releaseSpeed(samples, 50)).toBeCloseTo(-2000, 6);
+  });
+
+  it("is 0 when the finger stopped before lifting", () => {
+    const samples = [0, 16, 32].map((at) => ({ x: at, at }));
+    expect(releaseSpeed(samples, 300)).toBe(0);
+    expect(releaseSpeed([], 0)).toBe(0);
+  });
+});
+
+describe("dragStep", () => {
+  it("follows the finger 1:1 inside the strip", () => {
+    expect(dragStep(-100, -30, 500, 390)).toBe(-130);
+  });
+
+  it("gives less the further past an end it is pulled", () => {
+    const first = dragStep(0, 40, 500, 390);
+    const second = dragStep(first, 40, 500, 390) - first;
+    expect(first).toBeLessThan(40);
+    expect(second).toBeGreaterThan(0);
+    expect(second).toBeLessThan(first);
+  });
+
+  it("does not move a strip that fits its viewport", () => {
+    expect(dragStep(0, -50, 0, 390)).toBe(0);
+  });
+});
+
+describe("touchRelease", () => {
+  // 22 photos on a phone: one every 174px, 358px on screen
+  const lefts = Array.from({ length: 22 }, (_, i) => i * 174);
+  const overflow = 22 * 174 - 14 - 358;
+  const release = (from: number, offset: number, speed: number) =>
+    touchRelease(from, offset, speed, lefts, overflow);
+
+  it("steps one photo on a gentle swipe, either way", () => {
+    expect(release(0, -40, -300).target).toBe(-174);
+    expect(release(0, -120, -500).target).toBe(-174);
+    expect(release(-348, -300, 300).target).toBe(-174);
+  });
+
+  it("returns to the nearest photo when set down", () => {
+    expect(release(0, -60, 0).target).toBeCloseTo(0, 6);
+    expect(release(0, -110, 0).target).toBe(-174);
+  });
+
+  it("goes back when the finger changes its mind", () => {
+    expect(release(0, -60, 200).target).toBeCloseTo(0, 6);
+  });
+
+  it("coasts an iPhone's distance, then further the harder the flick", () => {
+    const at = (speed: number) => -release(0, -100, speed).target;
+    expect(at(-900)).toBeGreaterThanOrEqual(3 * 174);
+    expect(at(-1500)).toBeGreaterThan(at(-900));
+    expect(at(-2200)).toBeGreaterThan(at(-1500));
+  });
+
+  it("sweeps the whole strip on a hard flick, from either end", () => {
+    expect(release(0, -100, -3200).target).toBe(-overflow);
+    expect(release(-overflow, -overflow + 100, 3200).target).toBe(0);
+  });
+
+  it("stays at an end it can't move past", () => {
+    expect(release(-overflow, -overflow - 20, -300).target).toBe(-overflow);
+    expect(release(0, 20, 300).target).toBe(0);
+  });
+
+  it("only overshoots when flicked into an end", () => {
+    const furthest = (offset: number, speed: number) => {
+      const { target, smooth } = release(offset, offset, speed);
+      let state: [number, number] = [offset, speed];
+      let past = 0;
+      for (let i = 0; i < 400; i++) {
+        state = springStep(state[0], state[1], target, 1 / 60, smooth);
+        past = Math.max(past, (state[0] - target) * Math.sign(speed));
+      }
+      return past;
+    };
+    expect(furthest(-400, -1500)).toBeLessThan(1);
+    expect(furthest(-60, 3000)).toBeGreaterThan(10);
+    expect(furthest(-60, 3000)).toBeLessThan(150);
+    // already pulled past the start when it lets go
+    expect(furthest(60, 3500)).toBeLessThan(180);
   });
 });
