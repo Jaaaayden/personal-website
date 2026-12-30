@@ -102,6 +102,8 @@ export default function TienLenBoard() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [awarded, setAwarded] = useState<number | null>(null);
   const [showRules, setShowRules] = useState(false);
+  /** The level waiting for a second tap, as switching drops this round. */
+  const [asking, setAsking] = useState<Difficulty | null>(null);
   const earn = useGameStore((s) => s.earn);
   const difficulty = useGameStore((s) => s.tienlenDifficulty);
   const setDifficulty = useGameStore((s) => s.setTienlenDifficulty);
@@ -125,6 +127,13 @@ export default function TienLenBoard() {
       stale = true;
     };
   }, [game, roundDone, difficulty]);
+
+  // An unanswered "redeal?" goes away by itself.
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(() => setAsking(null), 4000);
+    return () => clearTimeout(timer);
+  }, [asking]);
 
   // Award points once, when the round ends.
   useEffect(() => {
@@ -185,12 +194,22 @@ export default function TienLenBoard() {
     setGame(newGame(Math.random, 2));
     setSelected(new Set());
     setAwarded(null);
+    setAsking(null);
     awardedRef.current = false;
   };
 
-  // Each level pays differently, so switching always deals a new round.
+  // Each level pays differently, so switching always deals a new round. Once
+  // you've made a move, it takes a second tap.
+  const midRound = !roundDone && game.history.some((h) => h.seat === 0);
   const pickDifficulty = (level: Difficulty) => {
-    if (level === difficulty) return;
+    if (level === difficulty) {
+      setAsking(null);
+      return;
+    }
+    if (midRound && asking !== level) {
+      setAsking(level);
+      return;
+    }
     setDifficulty(level);
     reset();
   };
@@ -247,12 +266,14 @@ export default function TienLenBoard() {
           {DIFFICULTIES.map((level) => (
             <button
               key={level}
-              className={styles.tlLevel}
+              className={`${styles.tlLevel} ${
+                midRound && asking === level ? styles.tlLevelAsking : ""
+              }`}
               aria-pressed={level === difficulty}
               title={`win = ${REWARDS[level].win}◆ + ${REWARDS[level].perCard}◆ per card left · deals a new hand`}
               onClick={() => pickDifficulty(level)}
             >
-              {level}
+              {midRound && asking === level ? "redeal?" : level}
             </button>
           ))}
         </div>
