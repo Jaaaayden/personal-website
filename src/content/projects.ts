@@ -59,7 +59,7 @@ export const PROJECTS: Project[] = [
   {
     name: "VenU",
     description:
-      "One tap, the right help, in your language: venue help for LA28 visitors, matched with volunteers who speak their language.",
+      "Innovate@UCLA YTP 1st place - LA28 nav/live reports/volunteering",
     url: "https://venu-la28.vercel.app/",
     tags: ["TypeScript", "Supabase"],
     preview: {
@@ -95,7 +95,7 @@ export const PROJECTS: Project[] = [
   },
   {
     name: "BrainTease",
-    description: "Google extension that allows you to solve chess puzzles and watch videos during LLM thinking!",
+    description: "Google extension that allows you to solve puzzles and watch videos during LLM thinking!",
     url: "https://chromewebstore.google.com/detail/braintease/kbemolfghfobhaggbdaafkfoajfnfonk",
     tags: ["JavaScript"],
     preview: {
