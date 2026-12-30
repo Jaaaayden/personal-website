@@ -46,8 +46,9 @@ show).
      -d redirect_uri=http://127.0.0.1:3000/callback
    ```
 
-   Copy `refresh_token` from the JSON response. It doesn't expire unless you
-   revoke the app's access.
+   Copy `refresh_token` from the JSON response. It lasts 180 days from the
+   moment you approved the app in step 2; see
+   [Renewing the token](#renewing-the-token-every-180-days).
 
 5. **Fill `.env`** (create it next to `package.json`, or copy `.env.example`)
    and restart the
@@ -58,6 +59,30 @@ show).
    SPOTIFY_CLIENT_SECRET=...
    SPOTIFY_REFRESH_TOKEN=...
    ```
+
+## Renewing the token (every 180 days)
+
+Since July 20, 2026, Spotify's refresh tokens
+[expire 180 days after you approve the app](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration).
+Using the token doesn't extend it. Once it expires, the live card disappears
+from the hobbies tab, `/api/spotify/now-playing` returns
+`{"status":"off"}`, and the app logs `spotify token request failed: 400`.
+
+The token first set up on July 10, 2026 runs out around **January 6, 2027**.
+Update this date each time you renew.
+
+1. Repeat steps 2–4 above. The client ID and secret stay the same.
+2. Replace `SPOTIFY_REFRESH_TOKEN` in your local `.env` and in
+   `/opt/personal-website/.env` on the server.
+3. On the server, restart the app with the new value:
+
+   ```bash
+   cd /opt/personal-website && docker compose up -d app
+   ```
+
+4. Check it: play or pause a song, then open
+   <https://jaydenle.com/api/spotify/now-playing>. It should name the song,
+   not say `off`.
 
 ## Adjusting the static songs
 
