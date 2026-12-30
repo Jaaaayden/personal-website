@@ -64,7 +64,7 @@ export class FastHand {
   /** Cards with the same number do the same job: same rank, nothing between. */
   private readonly group: number[];
 
-  /** `others` is every card the other player might hold. */
+  /** `others`: cards it may be compared with, in the other hand or on the table. */
   constructor(ids: number[], others: number[]) {
     this.ids = [...ids].sort((a, b) => a - b);
     this.full = (1 << ids.length) - 1;

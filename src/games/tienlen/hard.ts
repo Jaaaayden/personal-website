@@ -32,9 +32,9 @@ function toFast(combo: Combo): FastMove {
 }
 
 /** How likely a player holding `ids` was to pass on `top`. */
-function passChance(ids: number[], top: FastMove): number {
+export function passChance(ids: number[], top: FastMove): number {
   let chance = 1;
-  const hand = new FastHand(ids, []);
+  const hand = new FastHand(ids, [top.top]);
   for (const move of hand.moves(hand.full)) {
     if (!beats(top, move)) continue;
     if (move.bomb === 0 && move.top < FIRST_TWO) return PASSED_ANYWAY;
@@ -137,10 +137,14 @@ export function chooseHardMove(
   const deadline = performance.now() + budgetMs;
   const cards = state.hands[seat];
   const unseen = unseenCards(state, seat);
-  const mine = new FastHand(cards.map((c) => c.id), unseen);
+  const top = state.topCombo && toFast(state.topCombo);
+  // The card on the table counts too: with a 2♦ there, 2♣ and 2♥ differ.
+  const mine = new FastHand(
+    cards.map((c) => c.id),
+    top ? [...unseen, top.top] : unseen
+  );
   const { full } = mine;
   const turnsLeft = makeTurnsLeft(mine);
-  const top = state.topCombo && toFast(state.topCombo);
   // The card the opening play needs is this hand's lowest: bit 0.
   const needs = state.firstMoveOfGame ? 1 : 0;
 

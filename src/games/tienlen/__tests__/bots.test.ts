@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { chooseEasyMove, chooseMediumMove } from "../bot";
-import { canBeat, enumerateCombos } from "../combos";
+import { canBeat, classifyCombo, enumerateCombos } from "../combos";
 import { cardFromId, deal, mulberry32 } from "../deck";
 import { applyMove, newGame } from "../engine";
-import { chooseHardMove, unseenCards } from "../hard";
-import { FastHand, Solver } from "../solver";
+import { chooseHardMove, passChance, unseenCards } from "../hard";
+import { FastHand, Solver, shapeFor } from "../solver";
 import type { Card, Combo, Move, TienLenState } from "../types";
 
 type Bot = (state: TienLenState, seat: number, rng: () => number) => Move;
@@ -59,6 +59,29 @@ describe("tienlen hard bot", () => {
       ),
     };
     expect(() => chooseHardMove(hidden, seat, mulberry32(1), 5)).not.toThrow();
+  });
+
+  it("plays the 2♥ over a 2♦ when it also holds the 2♣", () => {
+    const [threeS, twoC, twoD, twoH] = [0, 49, 50, 51].map(cardFromId);
+    const combo = classifyCombo([twoD])!;
+    const state: TienLenState = {
+      ...newGame(mulberry32(1), 2),
+      hands: [[cardFromId(20)], [threeS, twoC, twoH]],
+      currentSeat: 1,
+      topCombo: combo,
+      lastPlay: { seat: 0, combo },
+      firstMoveOfGame: false,
+      mustIncludeCardId: 0,
+      history: [{ seat: 0, move: { kind: "play", combo } }],
+    };
+    const move = chooseHardMove(state, 1, mulberry32(1), 5);
+    expect(move.kind === "play" && move.combo.cards).toEqual([twoH]);
+  });
+
+  it("knows a 5♥ beats a 5♦ when reading a pass, even beside a 5♠", () => {
+    const fiveD = { mask: 0, shape: shapeFor("single", 1), top: 10, size: 1, bomb: 0 };
+    expect(passChance([8, 11], fiveD)).toBeLessThan(1);
+    expect(passChance([8, 9], fiveD)).toBe(1);
   });
 
   it("rules out cards that were played or are lower than the opening card", () => {
