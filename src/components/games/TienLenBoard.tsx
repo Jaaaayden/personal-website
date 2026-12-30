@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { chooseBotMove } from "@/games/tienlen/bot";
+import { askBot } from "@/games/tienlen/askBot";
 import { canBeat, classifyCombo } from "@/games/tienlen/combos";
 import { applyMove, newGame } from "@/games/tienlen/engine";
 import { cardFromId } from "@/games/tienlen/deck";
+import {
+  DIFFICULTIES,
+  REWARDS,
+  type Difficulty,
+} from "@/games/tienlen/difficulty";
 import { pointsForResult } from "@/games/tienlen/scoring";
 import {
   RANK_LABELS,
@@ -98,6 +103,8 @@ export default function TienLenBoard() {
   const [awarded, setAwarded] = useState<number | null>(null);
   const [showRules, setShowRules] = useState(false);
   const earn = useGameStore((s) => s.earn);
+  const difficulty = useGameStore((s) => s.tienlenDifficulty);
+  const setDifficulty = useGameStore((s) => s.setTienlenDifficulty);
   const awardedRef = useRef(false);
 
   const roundDone = game.phase === "roundOver";
@@ -107,24 +114,28 @@ export default function TienLenBoard() {
   // The bot moves after a beat, until it's the human's turn or the round ends.
   useEffect(() => {
     if (roundDone || game.currentSeat !== 1) return;
-    const timer = setTimeout(() => {
-      const move = chooseBotMove(game, 1);
+    let stale = false;
+    const beat = new Promise((resolve) => setTimeout(resolve, 450));
+    Promise.all([askBot(difficulty, game, 1), beat]).then(([move]) => {
+      if (stale) return;
       playSfx(move.kind === "play" ? "play" : "pass");
       setGame(applyMove(game, move));
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [game, roundDone]);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [game, roundDone, difficulty]);
 
   // Award points once, when the round ends.
   useEffect(() => {
     if (!roundDone || awardedRef.current) return;
     awardedRef.current = true;
-    const raw = pointsForResult(game);
+    const raw = pointsForResult(game, difficulty);
     const botCardsLeft =
       game.finished[0] === 0 ? game.hands[1].length : undefined;
     setAwarded(raw > 0 ? earn("tienlen", raw, botCardsLeft) : 0);
     playSfx(game.finished[0] === 0 ? "win" : "lose", 0.25);
-  }, [roundDone, game, earn]);
+  }, [roundDone, game, earn, difficulty]);
 
   const selectedCards = useMemo(
     () => game.hands[0].filter((c) => selected.has(c.id)),
@@ -177,6 +188,13 @@ export default function TienLenBoard() {
     awardedRef.current = false;
   };
 
+  // Each level pays differently, so switching always deals a new round.
+  const pickDifficulty = (level: Difficulty) => {
+    if (level === difficulty) return;
+    setDifficulty(level);
+    reset();
+  };
+
   const botCards = game.hands[1].length;
   const botMid = (botCards - 1) / 2;
   const hand = game.hands[0];
@@ -225,6 +243,19 @@ export default function TienLenBoard() {
             )}
           </span>
         )}
+        <div className={styles.tlLevels} role="group" aria-label="difficulty">
+          {DIFFICULTIES.map((level) => (
+            <button
+              key={level}
+              className={styles.tlLevel}
+              aria-pressed={level === difficulty}
+              title={`win = ${REWARDS[level].win}◆ + ${REWARDS[level].perCard}◆ per card left · deals a new hand`}
+              onClick={() => pickDifficulty(level)}
+            >
+              {level}
+            </button>
+          ))}
+        </div>
         <button
           className={`btn ${styles.tlHelpBtn}`}
           onClick={() => setShowRules(true)}
@@ -307,7 +338,8 @@ export default function TienLenBoard() {
             </span>
           )}
           <span className={`${styles.tlFeltText} mono`} aria-hidden>
-            · FIRST OUT PAYS 60◆ + 3◆ PER CARD LEFT ·
+            · FIRST OUT PAYS {REWARDS[difficulty].win}◆ +{" "}
+            {REWARDS[difficulty].perCard}◆ PER CARD LEFT ·
           </span>
         </div>
 

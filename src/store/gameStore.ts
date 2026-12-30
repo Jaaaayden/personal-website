@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { ACCENT_BY_ITEM, getItem } from "@/store/catalog";
 import { type GameId } from "@/lib/awards";
+import type { Difficulty } from "@/games/tienlen/difficulty";
 
 export interface Equipped {
   accent: string | null; // 'ember' | 'mint' | 'gold'
@@ -22,9 +23,12 @@ interface GameStore {
    * bot's hand, connect4 = fewest turns, pong = fastest win in seconds.
    */
   bestResults: Partial<Record<GameId, number>>;
+  /** Which tiến lên bot they last picked. */
+  tienlenDifficulty: Difficulty;
   /** Increments on every rewarded win; effects listen to fire confetti. */
   celebration: number;
   earn: (game: GameId, rawPoints: number, winStat?: number) => number;
+  setTienlenDifficulty: (difficulty: Difficulty) => void;
   buy: (id: string) => boolean;
   equipAccent: (accent: string | null) => void;
   toggleEffect: (id: "cursor-trail" | "confetti") => void;
@@ -58,6 +62,7 @@ export const useGameStore = create<GameStore>()(
         duckHats: { left: null, right: null },
       },
       bestResults: {},
+      tienlenDifficulty: "medium",
       celebration: 0,
 
       earn: (game, rawPoints, winStat) => {
@@ -79,6 +84,10 @@ export const useGameStore = create<GameStore>()(
               : state.celebration,
         });
         return awarded;
+      },
+
+      setTienlenDifficulty: (difficulty) => {
+        set({ tienlenDifficulty: difficulty });
       },
 
       buy: (id) => {

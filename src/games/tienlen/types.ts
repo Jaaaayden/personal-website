@@ -72,5 +72,7 @@ export interface TienLenState {
    * whatever the lowest card in play is.
    */
   mustIncludeCardId: number;
+  /** Every move so far, oldest first: what anyone at the table has seen. */
+  history: Array<{ seat: number; move: Move }>;
   phase: "playing" | "roundOver";
 }

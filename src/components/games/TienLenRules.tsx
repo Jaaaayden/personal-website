@@ -1,3 +1,4 @@
+import { DIFFICULTIES, REWARDS } from "@/games/tienlen/difficulty";
 import styles from "./games.module.css";
 
 /** Short rules panel shown in place of the Tien Len board. */
@@ -6,7 +7,13 @@ export default function TienLenRules({ onBack }: { onBack: () => void }) {
     <div className={styles.tlRules}>
       <h4 className={styles.tlRulesHeading}>goal</h4>
       <ul className={styles.tlRulesList}>
-        <li>empty your hand first. win = 60 ◆ + 3 ◆ per card robo-jayden holds.</li>
+        <li>empty your hand first. a win pays more on harder bots:</li>
+        {DIFFICULTIES.map((level) => (
+          <li key={level}>
+            {level} = {REWARDS[level].win} ◆ + {REWARDS[level].perCard} ◆ per card
+            robo-jayden holds
+          </li>
+        ))}
       </ul>
 
       <h4 className={styles.tlRulesHeading}>card order</h4>
