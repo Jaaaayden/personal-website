@@ -99,8 +99,8 @@ export const PROJECTS: Project[] = [
     url: "https://chromewebstore.google.com/detail/braintease/kbemolfghfobhaggbdaafkfoajfnfonk",
     tags: ["JavaScript"],
     preview: {
-      src: "/projects/braintease.webp",
-      alt: "A chess puzzle open over a chat while the answer loads",
+      src: "/projects/braintease-streak.webp",
+      alt: "BrainTease full screen: a chess puzzle with a streak of 7 beside it while ChatGPT answers",
       caption: "a chess puzzle while the llm thinks",
       aspect: "16 / 10",
     },
