@@ -17,6 +17,7 @@ export function newGame(rng: () => number, numPlayers = 4): TienLenState {
     finished: [],
     firstMoveOfGame: true,
     mustIncludeCardId: lowestId,
+    history: [],
     phase: "playing",
   };
 }
@@ -72,6 +73,7 @@ export function applyMove(state: TienLenState, move: Move): TienLenState {
   if (state.phase !== "playing") throw new Error("round is over");
   const seat = state.currentSeat;
   const next = cloneState(state);
+  next.history = [...state.history, { seat, move }];
 
   if (move.kind === "pass") {
     if (next.topCombo === null) throw new Error("cannot pass when leading");

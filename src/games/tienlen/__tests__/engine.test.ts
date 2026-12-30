@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseBotMove } from "../bot";
+import { chooseMediumMove } from "../bot";
 import { classifyCombo } from "../combos";
 import { mulberry32 } from "../deck";
 import { applyMove, newGame } from "../engine";
@@ -64,24 +64,26 @@ describe("tienlen engine", () => {
 });
 
 describe("tienlen scoring", () => {
-  it("pays 60 + 3 per bot card for a first-place finish", () => {
+  it("pays a win plus a bonus per bot card, more on harder bots", () => {
     const state = {
       hands: [[], Array(5).fill(0), Array(3).fill(0), Array(2).fill(0)],
       finished: [0],
     } as unknown as TienLenState;
-    expect(pointsForResult(state)).toBe(60 + 3 * 10);
+    expect(pointsForResult(state, "easy")).toBe(30 + 1 * 10);
+    expect(pointsForResult(state, "medium")).toBe(60 + 3 * 10);
+    expect(pointsForResult(state, "hard")).toBe(120 + 6 * 10);
   });
 
   it("pays 20 for second and nothing after that", () => {
     const base = { hands: [[], [], [], []] };
     expect(
-      pointsForResult({ ...base, finished: [2, 0] } as unknown as TienLenState)
+      pointsForResult({ ...base, finished: [2, 0] } as unknown as TienLenState, "medium")
     ).toBe(20);
     expect(
-      pointsForResult({ ...base, finished: [2, 1, 0] } as unknown as TienLenState)
+      pointsForResult({ ...base, finished: [2, 1, 0] } as unknown as TienLenState, "medium")
     ).toBe(0);
     expect(
-      pointsForResult({ ...base, finished: [2, 1, 3] } as unknown as TienLenState)
+      pointsForResult({ ...base, finished: [2, 1, 3] } as unknown as TienLenState, "medium")
     ).toBe(0);
   });
 });
@@ -114,7 +116,7 @@ describe("tienlen heads-up (2 players)", () => {
       const rng = mulberry32(seed + 9000);
       let state = newGame(rng, 2);
       while (state.phase === "playing") {
-        state = applyMove(state, chooseBotMove(state, state.currentSeat, rng));
+        state = applyMove(state, chooseMediumMove(state, state.currentSeat, rng));
       }
       expect(state.finished).toHaveLength(1);
       const loser = state.finished[0] === 0 ? 1 : 0;
@@ -135,7 +137,7 @@ describe("tienlen bot fuzz", () => {
         if (turns > 1000) {
           throw new Error(`seed ${seed}: round did not terminate`);
         }
-        const move: Move = chooseBotMove(state, state.currentSeat, rng);
+        const move: Move = chooseMediumMove(state, state.currentSeat, rng);
         // applyMove validates legality and throws on violations.
         state = applyMove(state, move);
       }
@@ -159,7 +161,7 @@ describe("tienlen bot fuzz", () => {
         if (turns > 1000) {
           throw new Error(`seed ${seed}: heads-up round did not terminate`);
         }
-        state = applyMove(state, chooseBotMove(state, state.currentSeat, rng));
+        state = applyMove(state, chooseMediumMove(state, state.currentSeat, rng));
       }
       expect(state.finished).toHaveLength(1);
     }

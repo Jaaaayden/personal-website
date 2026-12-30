@@ -59,7 +59,37 @@ function isReserve(combo: Combo): boolean {
   return containsTwo(combo) || bombLevel(combo) > 0;
 }
 
-export function chooseBotMove(
+/**
+ * The easy bot: plays whatever is cheapest without planning its hand, so it
+ * breaks up pairs and runs, and now and then passes when it had something.
+ */
+export function chooseEasyMove(
+  state: TienLenState,
+  seat: number,
+  rng: () => number = Math.random
+): Move {
+  const plays = legalMoves(state, seat)
+    .filter((m): m is PlayMove => m.kind === "play")
+    .sort((a, b) => a.combo.top.id - b.combo.top.id);
+  const goOut = plays.find((p) => p.combo.cards.length === state.hands[seat].length);
+  if (goOut) return goOut;
+
+  if (state.topCombo === null) {
+    // Mostly its lowest card, sometimes something bigger built on it.
+    const lowest = plays[0].combo.cards[0].id;
+    const withLowest = plays.filter((p) => p.combo.cards[0].id === lowest);
+    return rng() < 0.4
+      ? withLowest[Math.floor(rng() * withLowest.length)]
+      : plays[0];
+  }
+
+  const ordinary = plays.filter((p) => bombLevel(p.combo) === 0);
+  if (ordinary.length === 0 || rng() < 0.15) return { kind: "pass" };
+  return ordinary[0];
+}
+
+/** The medium bot: plans its hand into units and tries not to break them. */
+export function chooseMediumMove(
   state: TienLenState,
   seat: number,
   rng: () => number = Math.random

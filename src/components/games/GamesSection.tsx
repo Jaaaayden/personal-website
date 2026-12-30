@@ -23,7 +23,7 @@ const GAMES: Array<{
     id: "tienlen",
     title: "tiến lên",
     blurb: "my childhood card game",
-    reward: "60+ ◆ per win",
+    reward: "30–120+ ◆ per win",
   },
   {
     id: "connect4",
