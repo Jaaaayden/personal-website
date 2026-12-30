@@ -37,7 +37,7 @@ export default function Home() {
           >
             <span className={styles.heroCardFace}>
               <Image
-                src="/portrait-face.webp"
+                src="/portrait-umbrella.webp"
                 alt="Jayden Le"
                 fill
                 preload

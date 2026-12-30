@@ -41,7 +41,38 @@ export const GALLERY: GalleryItem[] = [
     tag: "food",
   },
   { src: "/gallery/smile.webp", caption: "oh how i'll miss you food trucks", tag: "food" },
+  // vietnam: hotel breakfast, then eating out
+  {
+    src: "/gallery/bplate-omelette-still.webp",
+    caption: "bplate omelette still > this",
+    tag: "food",
+  },
+  {
+    src: "/gallery/holy-presentation.webp",
+    caption: "holy presentation",
+    tag: "food",
+  },
+  {
+    src: "/gallery/under-two-dollars.webp",
+    caption: "<$2 for this greatness",
+    tag: "food",
+  },
+  {
+    src: "/gallery/coconut-ice-cream.webp",
+    caption: "coconut ice cream thingy",
+    tag: "food",
+  },
+  {
+    src: "/gallery/banh-xeo.webp",
+    caption: "michelin bánh xèo",
+    tag: "food",
+  },
   // sushi
+  {
+    src: "/gallery/blufish.webp",
+    caption: "blufish my beloved",
+    tag: "food",
+  },
   {
     src: "/gallery/here-fishy-fishy.webp",
     caption: "here fishy fishy - genuinely the greatest fish:rice ratio i've ever seen",
@@ -105,6 +136,45 @@ export const GALLERY: GalleryItem[] = [
   },
 
   // cool places, grouped by where they are
+  // vietnam
+  {
+    src: "/gallery/cable-cars.webp",
+    caption: "cable cars",
+    tag: "places",
+  },
+  {
+    src: "/gallery/dai-noi.webp",
+    caption: "Đại Nội",
+    tag: "places",
+    wide: true,
+  },
+  {
+    src: "/gallery/more-dai-noi.webp",
+    caption: "moreeee Đại Nội",
+    tag: "places",
+    wide: true,
+  },
+  {
+    src: "/gallery/go-karting.webp",
+    caption: "go karting vs. seasoned veteran motorcyclists",
+    tag: "places",
+  },
+  {
+    src: "/gallery/cathedral-lights.webp",
+    caption: "cathedral lighting is pretty cool",
+    tag: "places",
+  },
+  {
+    src: "/gallery/saigon-views.webp",
+    caption: "saigon views",
+    tag: "places",
+    wide: true,
+  },
+  {
+    src: "/gallery/independence-palace.webp",
+    caption: "independence palace",
+    tag: "places",
+  },
   // new york
   { src: "/gallery/central-park.webp", caption: "central park", tag: "places" },
   {
